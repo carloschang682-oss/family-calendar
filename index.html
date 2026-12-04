@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>家人共用行事曆</title>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Baloo+2:wght@600;800&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        color-scheme: light dark;
+        --bg:#FFF6EF; --bg2:#FFEFE3; --card:#FFFFFF; --card2:#FFF1E6;
+        --ink:#43302A; --ink2:#8A6F63; --line:#F3DCCB;
+        --pink:#FF7A93; --pink-d:#E7546F; --pink-soft:#FFE3E9;
+        --peach:#FFB26B; --peach-soft:#FFE9D2;
+        --mint:#58B68C; --mint-soft:#DDF2E6;
+        --sky:#5B9BD5; --sky-soft:#DEEDFA;
+        --sun:#F5B93F; --sun-soft:#FCEFCB;
+        --danger:#D64545;
+        --shadow:0 6px 20px rgba(190,110,70,.12);
+        --tab-h:64px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#221714; --bg2:#2A1B16; --card:#33231D; --card2:#3B2921;
+          --ink:#F8E9DE; --ink2:#C4A693; --line:#4C352B;
+          --pink-soft:#4A2A32; --peach-soft:#4A3421; --mint-soft:#23402F;
+          --sky-soft:#22374A; --sun-soft:#453A1E;
+          --shadow:0 6px 20px rgba(0,0,0,.35);
+        }
+      }
+      *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+      html,body{margin:0;padding:0;}
+      body{
+        font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+        background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+        background-attachment:fixed;
+        color:var(--ink);
+        font-size:16px; line-height:1.5;
+        padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 12px);
+      }
+      button,[role="button"],select,input,textarea,label.chip{min-height:44px;}
+      button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+      input,select,textarea{font-family:inherit; font-size:16px; color:var(--ink);}
+      .num{font-family:"Baloo 2","Noto Sans TC",sans-serif;}
+
+      /* ---------- header ---------- */
+      header.top{
+        position:sticky; top:0; z-index:30;
+        background:color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter:blur(10px);
+        padding:12px 16px 8px;
+      }
+      .top-row{display:flex; align-items:center; justify-content:space-between; gap:10px; max-width:720px; margin:0 auto;}
+      .top h1{font-size:21px; font-weight:900; margin:0; letter-spacing:.5px;}
+      .top h1 .heart{color:var(--pink);}
+      .sync-pill{
+        display:inline-flex; align-items:center; gap:6px;
+        font-size:12.5px; font-weight:700; padding:8px 12px; border-radius:999px;
+        min-height:36px;
+      }
+      .sync-pill.local{background:var(--sun-soft); color:#8a6410;}
+      .sync-pill.cloud{background:var(--mint-soft); color:var(--mint);}
+      @media (prefers-color-scheme: dark){ .sync-pill.local{color:var(--sun);} }
+      .sync-pill .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;}
+
+      main{max-width:720px; margin:0 auto; padding:4px 16px 16px;}
+      .view{display:none;}
+      .view.active{display:block;}
+
+      /* ---------- member bar ---------- */
+      .member-bar{display:flex; gap:10px; overflow-x:auto; padding:10px 2px 4px; scrollbar-width:none;}
+      .member-bar::-webkit-scrollbar{display:none;}
+      .m-chip{
+        flex:none; display:flex; flex-direction:column; align-items:center; gap:3px;
+        padding:6px 4px; min-width:64px; border-radius:18px;
+      }
+      .m-avatar{
+        width:52px;height:52px;border-radius:50%;
+        display:flex;align-items:center;justify-content:center;
+        font-size:26px; border:3px solid transparent; background:var(--card);
+        box-shadow:var(--shadow);
+      }
+      .m-chip.on .m-avatar{border-color:var(--mc,#FF7A93);}
+      .m-chip .m-name{font-size:13px; font-weight:700;}
+      .m-chip .m-state{font-size:11px; color:var(--ink2); display:flex; align-items:center; gap:2px;}
+      .m-chip.add .m-avatar{border-style:dashed; border-color:var(--line); font-size:22px; color:var(--ink2); box-shadow:none;}
+
+      /* ---------- calendar ---------- */
+      .cal-card{background:var(--card); border-radius:22px; box-shadow:var(--shadow); padding:14px 12px 10px; margin-top:8px;}
+      .cal-head{display:flex; align-items:center; justify-content:space-between; padding:0 4px 8px;}
+      .cal-head .ym{font-size:19px; font-weight:900;}
+      .cal-nav{display:flex; gap:6px;}
+      .cal-nav button{
+        width:44px;height:44px;border-radius:14px; background:var(--card2);
+        font-size:18px; font-weight:900; display:flex;align-items:center;justify-content:center;
+      }
+      .cal-nav button.today-btn{width:auto; padding:0 14px; font-size:14px;}
+      .dow{display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:12.5px; font-weight:700; color:var(--ink2); padding:4px 0;}
+      .dow .we{color:var(--pink-d);}
+      .grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px;}
+      .cell{
+        min-height:52px; border-radius:14px; padding:4px 2px 3px;
+        display:flex; flex-direction:column; align-items:center; gap:2px;
+        position:relative; text-align:center;
+      }
+      .cell .d{font-size:15px; font-weight:700; width:26px; height:26px; display:flex; align-items:center; justify-content:center; border-radius:50%;}
+      .cell.dim{opacity:.32;}
+      .cell.today .d{background:var(--peach); color:#fff;}
+      .cell.sel{background:var(--pink-soft);}
+      .cell.sel .d{background:var(--pink); color:#fff;}
+      .cell .dots{display:flex; gap:3px; flex-wrap:wrap; justify-content:center; min-height:7px;}
+      .cell .dots i{width:7px;height:7px;border-radius:50%; display:block;}
+      .cell .pmark{font-size:10px; line-height:1;}
+      .cell .nmark{font-size:9.5px; color:var(--ink2); line-height:1;}
+
+      /* ---------- day panel / lists ---------- */
+      .sec-title{font-size:17px; font-weight:900; margin:20px 2px 10px; display:flex; align-items:center; gap:8px;}
+      .sec-title .sub{font-size:12.5px; color:var(--ink2); font-weight:500;}
+      .card{background:var(--card); border-radius:18px; box-shadow:var(--shadow); padding:14px;}
+      .empty{
+        text-align:center; padding:26px 16px; color:var(--ink2);
+        background:var(--card); border-radius:18px; box-shadow:var(--shadow);
+      }
+      .empty .big{font-size:38px; margin-bottom:6px;}
+      .empty p{margin:4px 0 12px; font-size:14.5px;}
+
+      .ev{
+        display:flex; gap:12px; background:var(--card); border-radius:18px;
+        box-shadow:var(--shadow); padding:12px 14px; margin-bottom:10px; text-align:left; width:100%;
+        align-items:flex-start;
+      }
+      .ev .bar{width:6px; align-self:stretch; border-radius:3px; flex:none;}
+      .ev .body{flex:1; min-width:0;}
+      .ev .t{font-weight:900; font-size:16.5px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+      .ev .meta{font-size:13.5px; color:var(--ink2); margin-top:2px;}
+      .tag{font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:999px; display:inline-flex; align-items:center; gap:3px;}
+      .tag.shared{background:var(--mint-soft); color:var(--mint);}
+      .tag.private{background:var(--pink-soft); color:var(--pink-d);}
+      .tag.remind{background:var(--sun-soft); color:#8a6410;}
+      @media (prefers-color-scheme: dark){ .tag.remind{color:var(--sun);} }
+      .tag.period{background:var(--pink-soft); color:var(--pink-d);}
+
+      .note-row{display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px dashed var(--line);}
+      .note-row:last-child{border-bottom:none;}
+      .note-row .who{flex:none; width:40px;height:40px;border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:20px; color:#fff; font-weight:900;}
+      .note-row .what{flex:1; min-width:0;}
+      .note-row .what b{font-size:15px;}
+      .note-row .what span{display:block; font-size:13.5px; color:var(--ink2);}
+      .mini-btn{font-size:13px; font-weight:700; color:var(--pink-d); padding:8px 10px; min-height:40px;}
+
+      /* ---------- buttons / chips / forms ---------- */
+      .btn{
+        display:inline-flex; align-items:center; justify-content:center; gap:6px;
+        background:var(--pink); color:#fff; font-weight:900; font-size:15.5px;
+        padding:12px 20px; border-radius:999px; box-shadow:0 4px 14px rgba(231,84,111,.35);
+        min-height:48px;
+      }
+      .btn.soft{background:var(--card); color:var(--pink-d); box-shadow:var(--shadow);}
+      .btn.mint{background:var(--mint); box-shadow:0 4px 14px rgba(88,182,140,.35);}
+      .btn.ghost{background:var(--card2); color:var(--ink); box-shadow:none;}
+      .btn.danger{background:var(--card); color:var(--danger); box-shadow:var(--shadow);}
+      .btn.block{width:100%;}
+      .btn:disabled{opacity:.5;}
+      .chip-row{display:flex; flex-wrap:wrap; gap:8px;}
+      .chip{
+        display:inline-flex; align-items:center; gap:6px;
+        padding:10px 16px; border-radius:999px; background:var(--card2);
+        font-size:14.5px; font-weight:700; border:2px solid transparent;
+      }
+      .chip.on{background:var(--pink-soft); border-color:var(--pink); color:var(--pink-d);}
+      .chip.on.mintc{background:var(--mint-soft); border-color:var(--mint); color:var(--mint);}
+      label.flabel{display:block; font-size:13.5px; font-weight:900; color:var(--ink2); margin:16px 0 8px;}
+      label.flabel:first-child{margin-top:0;}
+      .txtin{
+        width:100%; padding:13px 14px; border-radius:14px; border:2px solid var(--line);
+        background:var(--card); outline:none;
+      }
+      .txtin:focus{border-color:var(--pink);}
+      textarea.txtin{resize:vertical; min-height:64px;}
+      .two{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+      /* ---------- FAB & tab bar ---------- */
+      .fab{
+        position:fixed; right:18px; bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px); z-index:40;
+        width:60px; height:60px; border-radius:50%; background:var(--pink); color:#fff;
+        font-size:30px; font-weight:900; box-shadow:0 8px 22px rgba(231,84,111,.45);
+        display:flex; align-items:center; justify-content:center;
+      }
+      nav.tabs{
+        position:fixed; left:0; right:0; bottom:0; z-index:40;
+        height:calc(var(--tab-h) + env(safe-area-inset-bottom));
+        padding-bottom:env(safe-area-inset-bottom);
+        background:var(--card); border-top:1px solid var(--line);
+        display:flex; box-shadow:0 -4px 18px rgba(0,0,0,.06);
+      }
+      nav.tabs button{
+        flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+        font-size:11.5px; font-weight:700; color:var(--ink2); position:relative;
+      }
+      nav.tabs button .ic{font-size:21px; line-height:1.1;}
+      nav.tabs button.on{color:var(--pink-d);}
+      nav.tabs .bdg{
+        position:absolute; top:6px; right:calc(50% - 20px);
+        background:var(--pink-d); color:#fff; font-size:10.5px; font-weight:900;
+        min-width:19px; height:19px; border-radius:999px; padding:0 5px;
+        display:flex; align-items:center; justify-content:center;
+      }
+
+      /* ---------- sheets & pin pad ---------- */
+      .scrim{position:fixed; inset:0; background:rgba(50,25,15,.45); z-index:50; display:none;}
+      .scrim.open{display:block;}
+      .sheet{
+        position:fixed; left:0; right:0; bottom:0; z-index:51;
+        background:var(--bg); border-radius:26px 26px 0 0;
+        max-height:88dvh; overflow-y:auto; padding:10px 18px calc(20px + env(safe-area-inset-bottom));
+        transform:translateY(105%); transition:transform .28s ease;
+        max-width:720px; margin:0 auto;
+      }
+      .sheet.open{transform:translateY(0);}
+      .sheet .grab{width:44px; height:5px; border-radius:3px; background:var(--line); margin:4px auto 10px;}
+      .sheet h2{font-size:19px; font-weight:900; margin:2px 0 6px; text-align:center;}
+      .sheet .hint{text-align:center; color:var(--ink2); font-size:13.5px; margin:0 0 8px;}
+      .sheet-actions{display:flex; gap:10px; margin-top:20px;}
+      .sheet-actions .btn{flex:1;}
+
+      .pin-dots{display:flex; gap:14px; justify-content:center; margin:16px 0 6px;}
+      .pin-dots i{width:16px;height:16px;border-radius:50%; border:2.5px solid var(--pink); display:block;}
+      .pin-dots i.fill{background:var(--pink);}
+      .pin-pad{display:grid; grid-template-columns:repeat(3,76px); gap:10px; justify-content:center; margin-top:12px;}
+      .pin-pad button{
+        height:60px; border-radius:50%; background:var(--card); box-shadow:var(--shadow);
+        font-size:24px; font-weight:800;
+      }
+      .pin-pad button:active{background:var(--pink-soft);}
+      .pin-err{text-align:center; color:var(--danger); font-weight:700; font-size:14px; min-height:22px;}
+
+      /* ---------- period / misc ---------- */
+      .predict{
+        background:linear-gradient(135deg,var(--pink-soft),var(--peach-soft));
+        border-radius:20px; padding:16px; margin-top:8px;
+      }
+      .predict .big-day{font-size:34px; font-weight:800; line-height:1.1;}
+      .kv{display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px dashed var(--line); font-size:14.5px;}
+      .kv:last-child{border-bottom:none;}
+      .kv b{font-weight:900;}
+      .toast{
+        position:fixed; left:50%; transform:translateX(-50%) translateY(20px);
+        bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 18px); z-index:80;
+        background:var(--ink); color:var(--bg); font-weight:700; font-size:14.5px;
+        padding:12px 20px; border-radius:999px; opacity:0; pointer-events:none; transition:.25s;
+        max-width:88vw; text-align:center;
+      }
+      .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+      .banner{
+        border-radius:16px; padding:12px 14px; font-size:14px; font-weight:700; margin-top:10px;
+        display:flex; gap:9px; align-items:flex-start;
+      }
+      .banner.warn{background:var(--sun-soft); color:#7c5a08;}
+      .banner.ok{background:var(--mint-soft); color:var(--mint);}
+      @media (prefers-color-scheme: dark){ .banner.warn{color:var(--sun);} }
+      .remind-item{display:flex; gap:12px; align-items:flex-start;}
+      .remind-when{flex:none; text-align:center; background:var(--card2); border-radius:14px; padding:8px 6px; width:58px;}
+      .remind-when .dd{font-size:20px; font-weight:800; line-height:1;}
+      .remind-when .mm{font-size:11.5px; color:var(--ink2); font-weight:700;}
+      .member-card{display:flex; align-items:center; gap:12px; background:var(--card); border-radius:18px; box-shadow:var(--shadow); padding:12px 14px; margin-bottom:10px;}
+      .member-card .who{width:48px;height:48px;border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:24px; flex:none;}
+      .member-card .info{flex:1; min-width:0;}
+      .member-card .info b{font-size:16.5px;}
+      .member-card .info span{display:block; font-size:12.5px; color:var(--ink2);}
+      .swatch{width:40px;height:40px;border-radius:50%; border:3px solid transparent;}
+      .swatch.on{border-color:var(--ink);}
+      .file-label{
+        display:flex; align-items:center; justify-content:center; gap:6px;
+        background:var(--card); color:var(--pink-d); font-weight:900; font-size:15.5px;
+        padding:12px 20px; border-radius:999px; box-shadow:var(--shadow); min-height:48px; cursor:pointer;
+      }
+
+      .two > div{min-width:0;}
+      input[type="date"],input[type="time"]{min-width:0;}
+      /* widget */
+      #widgetView{display:none;}
+      html[data-hatch-view="widget"] body{padding-bottom:0;}
+      html[data-hatch-view="widget"] #appRoot,
+      html[data-hatch-view="widget"] .sheet,
+      html[data-hatch-view="widget"] .scrim,
+      html[data-hatch-view="widget"] .toast{display:none !important;}
+      html[data-hatch-view="widget"] #widgetView{
+        display:flex; flex-direction:column; gap:4px; padding:14px 16px;
+        font-family:"Noto Sans TC",sans-serif; color:var(--ink);
+      }
+      #widgetView .w-date{font-size:13px; font-weight:700; color:var(--ink2);}
+      #widgetView .w-big{font-size:20px; font-weight:900;}
+      #widgetView .w-item{font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+    </style>
+  </head>
+  <body>
+    <div id="appRoot">
+      <header class="top">
+        <div class="top-row">
+          <h1><span class="heart">♥</span> 家人行事曆</h1>
+          <span class="sync-pill local" id="syncPill"><span class="dot"></span><span id="syncPillTxt">本機模式 · 尚未互通</span></span>
+        </div>
+        <div class="top-row" style="max-width:720px;">
+          <div class="member-bar" id="memberBar" style="flex:1;"></div>
+        </div>
+      </header>
+
+      <main>
+        <!-- 行事曆 -->
+        <section class="view active" id="view-cal">
+          <div class="cal-card">
+            <div class="cal-head">
+              <span class="ym num" id="calYM"></span>
+              <div class="cal-nav">
+                <button id="prevM" aria-label="上個月">‹</button>
+                <button class="today-btn" id="todayBtn">今天</button>
+                <button id="nextM" aria-label="下個月">›</button>
+              </div>
+            </div>
+            <div class="dow"><span class="we">日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span></div>
+            <div class="grid" id="calGrid"></div>
+          </div>
+
+          <div id="cloudBannerSlot"></div>
+
+          <h3 class="sec-title"><span id="dayTitle"></span></h3>
+          <div class="card" id="dayNotesCard">
+            <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+              <b style="font-size:15px;">📍 今天大家在哪裡</b>
+              <button class="mini-btn" id="editMyNoteBtn" style="padding-left:0;">＋ 標註我今天在哪裡</button>
+            </div>
+            <div id="dayNotesList"></div>
+          </div>
+
+          <h3 class="sec-title">行程 <span class="sub" id="dayEvCount"></span></h3>
+          <div id="dayEvents"></div>
+        </section>
+
+        <!-- 提醒 -->
+        <section class="view" id="view-remind">
+          <h3 class="sec-title">🔔 提醒 <span class="sub">接下來的行程與生理期預測</span></h3>
+          <div id="remindList"></div>
+        </section>
+
+        <!-- 生理期 -->
+        <section class="view" id="view-period">
+          <h3 class="sec-title">🌸 生理期紀錄 <span class="sub">只有自己輸入 PIN 才看得到</span></h3>
+          <div id="periodBody"></div>
+        </section>
+
+        <!-- 成員 -->
+        <section class="view" id="view-members">
+          <h3 class="sec-title">👨‍👩‍👧 家人成員</h3>
+          <div id="memberList"></div>
+          <button class="btn soft block" id="addMemberBtn2">＋ 新增家人</button>
+          <p style="color:var(--ink2); font-size:13.5px; padding:4px 2px;">每個人的私人行程和生理期紀錄都用自己的 PIN 鎖住，沒輸入本人的 PIN 就完全看不到。</p>
+        </section>
+
+        <!-- 設定 -->
+        <section class="view" id="view-settings">
+          <h3 class="sec-title">⚙️ 設定 · 雲端同步</h3>
+          <div class="card">
+            <b style="font-size:15.5px;">☁️ 同步網址（Google 試算表 Apps Script）</b>
+            <p style="font-size:13.5px; color:var(--ink2); margin:6px 0 10px;">貼上同步網址後，所有家人的手機都會讀寫同一份中央資料，選「共享」的行程其他人馬上看得到。還沒貼網址之前，資料只存在這支手機，不會互通。</p>
+            <input class="txtin" id="syncUrlIn" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" />
+            <div class="sheet-actions" style="margin-top:12px;">
+              <button class="btn mint" id="saveSyncBtn">儲存並連線</button>
+              <button class="btn ghost" id="clearSyncBtn">清除網址</button>
+            </div>
+            <div id="syncStatus"></div>
+          </div>
+
+          <h3 class="sec-title">💾 Excel / CSV 備份</h3>
+          <div class="card">
+            <p style="font-size:13.5px; color:var(--ink2); margin:0 0 12px;">把全部資料（成員、行程、每日狀態、生理期）下載成 CSV，用 Excel 就能打開備份；也可以上傳之前備份的 CSV 還原。PIN 密碼不會匯出。</p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button class="btn soft block" id="exportBtn">⬇ 下載 CSV 備份（Excel 可開）</button>
+              <label class="file-label">⬆ 上傳 CSV 還原
+                <input type="file" id="importFile" accept=".csv,text/csv" style="display:none;" />
+              </label>
+            </div>
+          </div>
+
+          <h3 class="sec-title">🗑 資料</h3>
+          <div class="card">
+            <p style="font-size:13.5px; color:var(--ink2); margin:0 0 12px;">清除這支手機上的本機資料（雲端資料不受影響）。</p>
+            <button class="btn danger block" id="wipeBtn">清除本機資料</button>
+          </div>
+          <p style="text-align:center; color:var(--ink2); font-size:12.5px; margin-top:18px;">這個頁面可以放到 GitHub Pages，用連結分享給家人打開使用。</p>
+        </section>
+      </main>
+
+      <button class="fab" id="fab" aria-label="新增行程">＋</button>
+
+      <nav class="tabs">
+        <button data-view="cal" class="on"><span class="ic">📅</span>行事曆</button>
+        <button data-view="remind"><span class="ic">🔔</span>提醒<span class="bdg" id="remindBdg" style="display:none;"></span></button>
+        <button data-view="period"><span class="ic">🌸</span>生理期</button>
+        <button data-view="members"><span class="ic">👨‍👩‍👧</span>家人</button>
+        <button data-view="settings"><span class="ic">⚙️</span>設定</button>
+      </nav>
+    </div>
+
+    <!-- widget -->
+    <section id="widgetView">
+      <div class="w-date" id="wDate"></div>
+      <div class="w-big" id="wBig">今天沒有行程</div>
+      <div id="wItems"></div>
+    </section>
+
+    <div class="scrim" id="scrim"></div>
+
+    <!-- sheet: 事件 -->
+    <div class="sheet" id="sheet-event">
+      <div class="grab"></div>
+      <h2 id="evFormTitle">新增行程</h2>
+      <label class="flabel">行程名稱</label>
+      <input class="txtin" id="evTitle" placeholder="例如：家庭聚餐、看醫生…" maxlength="60" />
+      <div class="two">
+        <div><label class="flabel">日期</label><input class="txtin" id="evDate" type="date" /></div>
+        <div><label class="flabel">時間（可不填）</label><input class="txtin" id="evTime" type="time" /></div>
+      </div>
+      <label class="flabel">地點（可不填）</label>
+      <input class="txtin" id="evLoc" placeholder="例如：阿嬤家、診所…" maxlength="40" />
+      <label class="flabel">誰看得到</label>
+      <div class="chip-row" id="evVisRow">
+        <button class="chip on mintc" data-vis="shared">👨‍👩‍👧 共享</button>
+        <button class="chip" data-vis="private">🔒 私人（只有我）</button>
+      </div>
+      <div id="evShareBox">
+        <label class="flabel">分享給誰</label>
+        <div class="chip-row" id="evShareRow"></div>
+      </div>
+      <label class="flabel">提醒</label>
+      <div class="chip-row" id="evRemindRow">
+        <button class="chip" data-remind="-1">不提醒</button>
+        <button class="chip" data-remind="0">準時</button>
+        <button class="chip on" data-remind="15">15 分鐘前</button>
+        <button class="chip" data-remind="60">1 小時前</button>
+        <button class="chip" data-remind="1440">1 天前</button>
+      </div>
+      <label class="flabel">備註（可不填）</label>
+      <textarea class="txtin" id="evNote" maxlength="200" placeholder="想補充的事…"></textarea>
+      <div class="sheet-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn" id="evSave">儲存</button>
+      </div>
+      <div class="sheet-actions" id="evDeleteRow" style="display:none; margin-top:10px;">
+        <button class="btn danger block" id="evDelete">刪除這個行程</button>
+      </div>
+    </div>
+
+    <!-- sheet: 每日狀態 -->
+    <div class="sheet" id="sheet-note">
+      <div class="grab"></div>
+      <h2>📍 標註我今天在哪裡</h2>
+      <p class="hint" id="noteDateHint"></p>
+      <label class="flabel">人在哪裡</label>
+      <div class="chip-row" id="noteWhereRow">
+        <button class="chip" data-where="在家">🏠 在家</button>
+        <button class="chip" data-where="公司">💼 公司</button>
+        <button class="chip" data-where="學校">🎒 學校</button>
+        <button class="chip" data-where="外出">🚶 外出</button>
+        <button class="chip" data-where="旅遊">🧳 旅遊</button>
+        <button class="chip" data-where="醫院">🏥 醫院</button>
+      </div>
+      <label class="flabel">或自己寫</label>
+      <input class="txtin" id="noteWhereTxt" placeholder="例如：阿嬤家" maxlength="30" />
+      <label class="flabel">在做什麼</label>
+      <input class="txtin" id="noteDoing" placeholder="例如：加班、陪小孩寫功課…" maxlength="60" />
+      <div class="sheet-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn" id="noteSave">儲存</button>
+      </div>
+      <div class="sheet-actions" id="noteDeleteRow" style="display:none; margin-top:10px;">
+        <button class="btn danger block" id="noteDelete">刪除這筆標註</button>
+      </div>
+    </div>
+
+    <!-- sheet: 生理期 -->
+    <div class="sheet" id="sheet-period">
+      <div class="grab"></div>
+      <h2>🌸 紀錄生理期</h2>
+      <div class="two">
+        <div><label class="flabel">開始日</label><input class="txtin" id="pStart" type="date" /></div>
+        <div><label class="flabel">結束日（可空白）</label><input class="txtin" id="pEnd" type="date" /></div>
+      </div>
+      <div class="chip-row" style="margin-top:12px;">
+        <button class="chip" id="pStartToday">開始日＝今天</button>
+        <button class="chip" id="pEndToday">結束日＝今天</button>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn" id="pSave">儲存</button>
+      </div>
+      <div class="sheet-actions" id="pDeleteRow" style="display:none; margin-top:10px;">
+        <button class="btn danger block" id="pDelete">刪除這筆紀錄</button>
+      </div>
+    </div>
+
+    <!-- sheet: 成員 -->
+    <div class="sheet" id="sheet-member">
+      <div class="grab"></div>
+      <h2 id="memFormTitle">新增家人</h2>
+      <label class="flabel">名字</label>
+      <input class="txtin" id="memName" placeholder="例如：媽媽、小明…" maxlength="20" />
+      <label class="flabel">頭像</label>
+      <div class="chip-row" id="memEmojiRow"></div>
+      <label class="flabel">代表色</label>
+      <div class="chip-row" id="memColorRow"></div>
+      <div class="sheet-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn" id="memSave">儲存</button>
+      </div>
+      <div id="memExtra"></div>
+    </div>
+
+    <!-- sheet: PIN -->
+    <div class="sheet" id="sheet-pin">
+      <div class="grab"></div>
+      <h2 id="pinTitle">輸入 PIN</h2>
+      <p class="hint" id="pinHint">輸入 4–6 位數字密碼，解鎖私人內容</p>
+      <div class="pin-dots" id="pinDots"></div>
+      <div class="pin-err" id="pinErr"></div>
+      <div class="pin-pad" id="pinPad"></div>
+      <div class="sheet-actions">
+        <button class="btn ghost block" data-close>先不要</button>
+      </div>
+    </div>
+
+    <!-- sheet: 確認 -->
+    <div class="sheet" id="sheet-confirm">
+      <div class="grab"></div>
+      <h2 id="cfTitle">確定嗎？</h2>
+      <p class="hint" id="cfMsg"></p>
+      <div class="sheet-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn danger" id="cfOk" style="box-shadow:none;">確定</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= 資料層 =================
+   雙模式：
+   A) 本機模式（未設定同步網址）：資料存這支手機的 localStorage，不互通。
+   B) 雲端模式（已設定 Apps Script 網址）：依約定協定讀寫中央資料，所有手機互通。
+   協定：
+     GET  ?action=list_members
+     GET  ?action=list&member_id=&pin=
+     GET  ?action=verify_pin&member_id=&pin=
+     POST {action:"upsert_event"|"upsert_note"|"upsert_period", member_id, pin, record}
+     POST {action:"set_pin", member_id, pin, new_pin}
+*/
+var LS_KEY = "famCal.v1";
+var LS_SET = "famCal.settings.v1";
+
+var EMOJIS = ["😀","😊","🥰","😎","🤗","🧑","👩","👨","👵","👴","👧","👦","🐰","🐱","🐶","🦊","🐼","🌸"];
+var COLORS = ["#FF7A93","#FFB26B","#58B68C","#5B9BD5","#F5B93F","#E77FB0","#6FB3A5","#F08A5D"];
+
+function uid(){ return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function todayStr(){ var d=new Date(); return ymd(d); }
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function parseD(s){ var p=s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+function addDays(s,n){ var d=parseD(s); d.setDate(d.getDate()+n); return ymd(d); }
+function diffDays(a,b){ return Math.round((parseD(b)-parseD(a))/86400000); }
+function fmtDate(s){ var d=parseD(s); var w="日一二三四五六"[d.getDay()]; return (d.getMonth()+1)+"/"+d.getDate()+"（"+w+"）"; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function hashPin(pin){ var h=0; for(var i=0;i<pin.length;i++){ h=(h*31 + pin.charCodeAt(i))|0; } return "h"+(h>>>0).toString(36); }
+
+var DB = { members:[], events:[], notes:[], periods:[], pins:{} };
+var settings = { syncUrl:"" };
+try{ var raw=localStorage.getItem(LS_KEY); if(raw) DB=Object.assign(DB, JSON.parse(raw)); }catch(e){}
+try{ var rs=localStorage.getItem(LS_SET); if(rs) settings=Object.assign(settings, JSON.parse(rs)); }catch(e){}
+
+var S = {
+  me: DB.members.length? DB.members[0].id : null, // 目前身分 member id
+  pin: "",            // 本次解鎖的 PIN（記憶體，不落地）
+  unlocked: false,    // 私人內容是否已解鎖
+  cloudHasPin: {},    // 雲端模式：memberId -> 是否已設 PIN（來自 list_members 的 has_pin）
+  view: "cal",
+  cursor: todayStr().slice(0,7), // YYYY-MM
+  sel: todayStr(),
+  cloudError: ""
+};
+function cloud(){ return !!settings.syncUrl; }
+function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }catch(e){} }
+function saveSettings(){ try{ localStorage.setItem(LS_SET, JSON.stringify(settings)); }catch(e){} }
+function member(id){ for(var i=0;i<DB.members.length;i++) if(DB.members[i].id===id) return DB.members[i]; return null; }
+function myPinSet(id){
+  if(cloud()) return !!S.cloudHasPin[id];
+  return !!DB.pins[id];
+}
+
+/* ================= 雲端 API ================= */
+function apiUrl(params){
+  var u = settings.syncUrl;
+  var qs = Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]==null?"":params[k]); }).join("&");
+  return u + (u.indexOf("?")>=0 ? "&" : "?") + qs;
+}
+function apiGet(params){
+  return fetch(apiUrl(params), { method:"GET" }).then(function(r){ return r.json(); });
+}
+function apiPost(body){
+  return fetch(settings.syncUrl, {
+    method:"POST",
+    headers:{ "Content-Type":"text/plain;charset=utf-8" },
+    body: JSON.stringify(body)
+  }).then(function(r){ return r.json(); });
+}
+function unwrapList(res, key){
+  if(Array.isArray(res)) return res;
+  if(res && Array.isArray(res[key])) return res[key];
+  if(res && res.data && Array.isArray(res.data[key])) return res.data[key];
+  return [];
+}
+function cloudLoadMembers(){
+  return apiGet({ action:"list_members" }).then(function(res){
+    var list = unwrapList(res, "members");
+    if(list.length){
+      DB.members = list.map(function(m){ return { id:String(m.member_id||m.id||""), name:m.name||"家人", emoji:m.emoji||"😊", color:m.color||"#FF7A93" }; }).filter(function(m){ return m.id; });
+      list.forEach(function(m){ S.cloudHasPin[String(m.member_id||m.id||"")] = !!(m.has_pin || m.hasPin); });
+      if(!member(S.me)) S.me = DB.members[0].id;
+      saveLocal();
+    }
+    S.cloudError = "";
+  }).catch(function(){ S.cloudError = "連不上同步網址，先顯示這支手機上次的資料。"; });
+}
+/* 拉目前身分看得到的資料；pin 有值才會拿到私人與生理期 */
+function cloudLoadData(){
+  if(!cloud() || !S.me) return Promise.resolve();
+  return apiGet({ action:"list", member_id:S.me, pin: S.unlocked? S.pin : "" }).then(function(res){
+    var evs = unwrapList(res, "events");
+    var nts = unwrapList(res, "day_notes").length? unwrapList(res, "day_notes") : unwrapList(res, "notes");
+    var pds = unwrapList(res, "period_records").length? unwrapList(res, "period_records") : unwrapList(res, "periods");
+    if(evs.length || nts.length || (res && ("events" in res || (res.data && "events" in res.data)))){
+      DB.events = evs.map(normEvent);
+      DB.notes = nts.map(normNote);
+    }
+    /* 生理期：未解鎖時後端不會回傳，不要把本機舊的清掉造成誤顯示——未解鎖一律不顯示 */
+    if(S.unlocked) DB.periods = pds.map(normPeriod);
+    saveLocal();
+  }).catch(function(){ S.cloudError = "連不上同步網址，先顯示這支手機上次的資料。"; });
+}
+function normEvent(e){
+  return { id:String(e.id||uid()), ownerId:String(e.ownerId||e.owner_id||e.member_id||""), title:e.title||"", date:e.date||todayStr(),
+    time:e.time||"", loc:e.loc||e.location||"", note:e.note||"",
+    vis:(e.vis||e.visibility)==="private"?"private":"shared",
+    shareAll: (e.shareAll!=null? e.shareAll : (e.share_all!=null? e.share_all : (e.shared_with==="all"||e.sharedWith==="all"))),
+    shareTo: Array.isArray(e.shareTo)? e.shareTo.map(String) : (Array.isArray(e.share_to)? e.share_to.map(String) : (Array.isArray(e.sharedWith)? e.sharedWith.map(String): [])),
+    remind: (e.remind==null? 15 : +e.remind) };
+}
+function normNote(n){
+  return { id:String(n.id||uid()), memberId:String(n.memberId||n.member_id||""), date:n.date||todayStr(), where:n.where||"", doing:n.doing||"" };
+}
+function normPeriod(p){
+  return { id:String(p.id||uid()), memberId:String(p.memberId||p.member_id||""), start:p.start||p.start_date||"", end:p.end||p.end_date||"" };
+}
+function cloudUpsert(action, record){
+  return apiPost({ action:action, member_id:S.me, pin:S.pin, record:record }).then(function(){
+    return cloudLoadData();
+  });
+}
+
+/* ================= 可見性 ================= */
+function canSeeEvent(e){
+  if(e.vis==="private") return S.unlocked && e.ownerId===S.me;
+  if(e.ownerId===S.me) return true;
+  if(e.shareAll) return true;
+  return e.shareTo.indexOf(S.me)>=0;
+}
+function visibleEvents(){ return DB.events.filter(canSeeEvent); }
+function myPeriods(){
+  if(!S.unlocked) return [];
+  return DB.periods.filter(function(p){ return p.memberId===S.me; })
+    .sort(function(a,b){ return a.start<b.start? 1 : -1; });
+}
+function periodPrediction(){
+  var ps = myPeriods();
+  if(!ps.length) return null;
+  var last = ps[0];
+  var cycle = 28;
+  if(ps.length>=2){
+    var gaps=[];
+    for(var i=0;i<Math.min(ps.length-1,5);i++){ var g=diffDays(ps[i+1].start, ps[i].start); if(g>=15 && g<=60) gaps.push(g); }
+    if(gaps.length) cycle = Math.round(gaps.reduce(function(a,b){return a+b;},0)/gaps.length);
+  }
+  var dur = 5;
+  var ds = ps.filter(function(p){return p.end;}).map(function(p){ return diffDays(p.start,p.end)+1; }).filter(function(d){return d>=1&&d<=12;});
+  if(ds.length) dur = Math.round(ds.reduce(function(a,b){return a+b;},0)/ds.length);
+  var next = addDays(last.start, cycle);
+  while(diffDays(next, todayStr()) > cycle) next = addDays(next, cycle); // 已過期就往下一輪推
+  return { last:last, cycle:cycle, dur:dur, next:next, nextEnd:addDays(next, dur-1), daysUntil: diffDays(todayStr(), next) };
+}
+
+/* ================= UI 工具 ================= */
+var $ = function(id){ return document.getElementById(id); };
+var toastTimer=null;
+function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove("show"); },2600); }
+function openSheet(id){ $("scrim").classList.add("open"); document.querySelectorAll(".sheet").forEach(function(s){ s.classList.remove("open"); }); $(id).classList.add("open"); }
+function closeSheets(){ $("scrim").classList.remove("open"); document.querySelectorAll(".sheet").forEach(function(s){ s.classList.remove("open"); }); }
+$("scrim").addEventListener("click", closeSheets);
+document.querySelectorAll("[data-close]").forEach(function(b){ b.addEventListener("click", closeSheets); });
+
+var confirmCb=null;
+function askConfirm(title, msg, cb){ $("cfTitle").textContent=title; $("cfMsg").textContent=msg; confirmCb=cb; openSheet("sheet-confirm"); }
+$("cfOk").addEventListener("click", function(){ closeSheets(); if(confirmCb) confirmCb(); });
+
+/* ================= PIN 盤 ================= */
+var pinCtx = { mode:"unlock", memberId:null, stage:1, first:"", value:"", onOk:null };
+function openPin(opts){
+  pinCtx = { mode:opts.mode, memberId:opts.memberId, stage:1, first:"", value:"", onOk:opts.onOk||null };
+  $("pinTitle").textContent = opts.title || (opts.mode==="set" ? "設定 PIN" : "輸入 PIN 解鎖");
+  $("pinHint").textContent = opts.hint || "輸入 4–6 位數字密碼";
+  $("pinErr").textContent = "";
+  drawPinDots(); openSheet("sheet-pin");
+}
+function drawPinDots(){
+  var n = pinCtx.value.length, html="";
+  for(var i=0;i<6;i++) html += '<i class="'+(i<n?"fill":"")+'"></i>';
+  $("pinDots").innerHTML = html;
+}
+(function buildPad(){
+  var keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  $("pinPad").innerHTML = keys.map(function(k){ return k? '<button data-k="'+k+'">'+k+"</button>" : "<span></span>"; }).join("");
+  $("pinPad").addEventListener("click", function(ev){
+    var b = ev.target.closest("button"); if(!b) return;
+    var k = b.getAttribute("data-k");
+    if(k==="⌫"){ pinCtx.value = pinCtx.value.slice(0,-1); }
+    else if(pinCtx.value.length<6){ pinCtx.value += k; }
+    drawPinDots();
+    if(pinCtx.value.length>=4) setTimeout(pinMaybeSubmit, 180);
+  });
+})();
+function pinFail(msg){ $("pinErr").textContent=msg; pinCtx.value=""; drawPinDots(); }
+function pinMaybeSubmit(){
+  var v = pinCtx.value;
+  if(v.length<4) return;
+  /* 4–5 位時等一下讓使用者能打到 6 位；滿 6 位或停頓後送出 */
+  if(v.length<6 && pinCtx._t) clearTimeout(pinCtx._t);
+  if(v.length<6){ pinCtx._t=setTimeout(function(){ if(pinCtx.value===v && v.length>=4) pinSubmit(v); }, 650); return; }
+  pinSubmit(v);
+}
+function pinSubmit(v){
+  if(pinCtx.mode==="unlock"){
+    if(cloud()){
+      apiGet({ action:"verify_pin", member_id:pinCtx.memberId, pin:v }).then(function(res){
+        var ok = res && (res.ok===true || res.valid===true || res.success===true);
+        if(!ok){ pinFail("PIN 不對，再試一次"); return; }
+        S.pin=v; S.unlocked=true; closeSheets(); toast("已解鎖 🔓");
+        cloudLoadData().then(renderAll);
+        if(pinCtx.onOk) pinCtx.onOk();
+      }).catch(function(){ pinFail("連不上伺服器，稍後再試"); });
+    } else {
+      if(DB.pins[pinCtx.memberId] === hashPin(v)){
+        S.pin=v; S.unlocked=true; closeSheets(); toast("已解鎖 🔓"); renderAll();
+        if(pinCtx.onOk) pinCtx.onOk();
+      } else pinFail("PIN 不對，再試一次");
+    }
+  } else if(pinCtx.mode==="set"){
+    if(pinCtx.stage===1){ pinCtx.first=v; pinCtx.stage=2; pinCtx.value=""; $("pinHint").textContent="再輸入一次確認"; $("pinErr").textContent=""; drawPinDots(); return; }
+    if(v!==pinCtx.first){ pinCtx.stage=1; pinCtx.first=""; pinFail("兩次不一樣，重新設定"); $("pinHint").textContent="輸入 4–6 位數字密碼"; return; }
+    var mid = pinCtx.memberId;
+    if(cloud()){
+      apiPost({ action:"set_pin", member_id:mid, pin:S.pin, new_pin:v }).then(function(){
+        S.cloudHasPin[mid]=true;
+        if(mid===S.me){ S.pin=v; S.unlocked=true; }
+        closeSheets(); toast("PIN 已設定 🔐"); renderAll();
+        return cloudLoadData().then(renderAll);
+      }).catch(function(){ pinFail("連不上伺服器，稍後再試"); });
+    } else {
+      DB.pins[mid]=hashPin(v); saveLocal();
+      if(mid===S.me){ S.pin=v; S.unlocked=true; }
+      closeSheets(); toast("PIN 已設定 🔐"); renderAll();
+    }
+  }
+}
+
+/* ================= 身分切換 ================= */
+function switchMember(id){
+  if(id===S.me && S.unlocked) return;
+  S.me=id; S.pin=""; S.unlocked=false;
+  renderAll();
+  if(myPinSet(id)){
+    openPin({ mode:"unlock", memberId:id, title:"嗨，"+(member(id)?member(id).name:""), hint:"輸入你的 PIN 才能看到私人行程與生理期紀錄" });
+  } else {
+    S.unlocked = true; // 還沒設 PIN：先開放，並在成員頁提醒設定
+    renderAll();
+  }
+  if(cloud()) cloudLoadData().then(renderAll);
+}
+function lockNow(){ S.pin=""; S.unlocked=false; renderAll(); toast("已鎖定，私人內容已隱藏"); }
+
+/* ================= 渲染 ================= */
+function renderSyncPill(){
+  var pill=$("syncPill"), txt=$("syncPillTxt");
+  if(cloud()){ pill.className="sync-pill cloud"; txt.textContent="已連雲端 · 即時互通"; }
+  else { pill.className="sync-pill local"; txt.textContent="本機模式 · 尚未互通"; }
+  var slot=$("cloudBannerSlot");
+  if(S.cloudError) slot.innerHTML='<div class="banner warn">⚠️ '+esc(S.cloudError)+'</div>';
+  else if(!cloud()) slot.innerHTML='<div class="banner warn">📱 目前是本機模式：資料只存在這支手機，家人還看不到。到「設定」貼上同步網址後就會即時互通。</div>';
+  else slot.innerHTML='<div class="banner ok">☁️ 已連上雲端：你選「共享」的行程，家人打開就會看到。</div>';
+  $("syncUrlIn").value = settings.syncUrl || "";
+  $("syncStatus").innerHTML = cloud()? '<div class="banner ok">目前狀態：已設定同步網址，正在使用中央資料。</div>' : '<div class="banner warn">目前狀態：尚未設定同步網址，使用本機保存。</div>';
+}
+function renderMembers(){
+  var bar=$("memberBar");
+  if(!DB.members.length){
+    bar.innerHTML='<span style="color:var(--ink2); font-size:14px; padding:8px 2px;">還沒有家人，先到「家人」頁新增 👇</span>';
+  } else {
+    bar.innerHTML = DB.members.map(function(m){
+      var on = m.id===S.me;
+      var state = !myPinSet(m.id) ? "未設 PIN" : (on && S.unlocked ? "🔓 已解鎖" : "🔒 已鎖定");
+      return '<button class="m-chip'+(on?" on":"")+'" data-mid="'+m.id+'" style="--mc:'+esc(m.color)+'">'+
+        '<span class="m-avatar" style="background:'+esc(m.color)+'22">'+esc(m.emoji)+'</span>'+
+        '<span class="m-name">'+esc(m.name)+'</span>'+
+        '<span class="m-state">'+(on? state : "")+'</span></button>';
+    }).join("") + '<button class="m-chip add" id="barAddMember"><span class="m-avatar">＋</span><span class="m-name">新增</span><span class="m-state"></span></button>';
+    bar.querySelectorAll("[data-mid]").forEach(function(b){ b.addEventListener("click", function(){ switchMember(b.getAttribute("data-mid")); }); });
+    var add=$("barAddMember"); if(add) add.addEventListener("click", function(){ openMemberForm(null); });
+  }
+  /* 成員頁 */
+  var list=$("memberList");
+  if(!DB.members.length){
+    list.innerHTML='<div class="empty"><div class="big">👨‍👩‍👧</div><p>還沒有家人成員<br/>先把家人一個一個加進來，每個人設好自己的 PIN。</p></div>';
+  } else {
+    list.innerHTML = DB.members.map(function(m){
+      var isMe = m.id===S.me;
+      return '<div class="member-card"><span class="who" style="background:'+esc(m.color)+'">'+esc(m.emoji)+'</span>'+
+        '<div class="info"><b>'+esc(m.name)+(isMe?'（目前身分）':"")+'</b><span>'+(myPinSet(m.id)? "🔐 已設定 PIN，私人內容受保護" : "⚠️ 還沒設定 PIN，私人內容沒有鎖")+'</span></div>'+
+        (isMe && S.unlocked && myPinSet(m.id)? '<button class="mini-btn" data-lock="1">鎖定</button>' : "")+
+        '<button class="mini-btn" data-editmem="'+m.id+'">編輯</button></div>';
+    }).join("");
+    list.querySelectorAll("[data-editmem]").forEach(function(b){ b.addEventListener("click", function(){ openMemberForm(b.getAttribute("data-editmem")); }); });
+    var lk=list.querySelector("[data-lock]"); if(lk) lk.addEventListener("click", lockNow);
+  }
+}
+function renderCal(){
+  var parts=S.cursor.split("-"); var y=+parts[0], mo=+parts[1];
+  $("calYM").textContent = y+" 年 "+mo+" 月";
+  var first=new Date(y, mo-1, 1); var startDay=first.getDay();
+  var daysIn=new Date(y, mo, 0).getDate();
+  var prevDays=new Date(y, mo-1, 0).getDate();
+  var evs=visibleEvents();
+  var myP = myPeriods();
+  var cells=[];
+  for(var i=0;i<42;i++){
+    var dnum, dstr, dim=false;
+    if(i<startDay){ dnum=prevDays-startDay+1+i; var pd=new Date(y, mo-2, dnum); dstr=ymd(pd); dim=true; }
+    else if(i>=startDay+daysIn){ dnum=i-startDay-daysIn+1; var nd=new Date(y, mo, dnum); dstr=ymd(nd); dim=true; }
+    else { dnum=i-startDay+1; dstr=ymd(new Date(y, mo-1, dnum)); }
+    var dayEvs = evs.filter(function(e){ return e.date===dstr; });
+    var dots = dayEvs.slice(0,3).map(function(e){ var om=member(e.ownerId); return '<i style="background:'+(om?esc(om.color):"#FF7A93")+'"></i>'; }).join("");
+    var inPeriod = myP.some(function(p){ return dstr>=p.start && dstr<=(p.end||p.start); });
+    var hasNote = DB.notes.some(function(n){ return n.date===dstr; });
+    cells.push('<button class="cell'+(dim?" dim":"")+((dstr===todayStr())?" today":"")+((dstr===S.sel)?" sel":"")+'" data-date="'+dstr+'">'+
+      '<span class="d num">'+dnum+'</span><span class="dots">'+dots+'</span>'+
+      '<span class="pmark">'+(inPeriod?"🌸":"")+'</span>'+
+      '<span class="nmark">'+(hasNote?"📍":"")+'</span></button>');
+    if(i>=startDay+daysIn && (i+1)%7===0) break;
+  }
+  $("calGrid").innerHTML=cells.join("");
+  $("calGrid").querySelectorAll("[data-date]").forEach(function(c){ c.addEventListener("click", function(){ S.sel=c.getAttribute("data-date"); renderCal(); renderDay(); }); });
+}
+function evCard(e, showDate){
+  var om=member(e.ownerId);
+  var when = (showDate? fmtDate(e.date)+" " : "") + (e.time? e.time : "");
+  var shareTxt = e.vis==="private" ? '<span class="tag private">🔒 私人</span>'
+    : '<span class="tag shared">共享'+(e.shareAll? " · 全家人" : " · "+e.shareTo.map(function(id){ var m=member(id); return m?esc(m.name):""; }).filter(Boolean).join("、"))+'</span>';
+  var remTxt = e.remind>=0 ? '<span class="tag remind">🔔 '+(e.remind===0?"準時提醒": e.remind>=1440? "提前 1 天" : e.remind>=60? "提前 1 小時" : "提前 "+e.remind+" 分鐘")+'</span>' : "";
+  return '<button class="ev" data-ev="'+e.id+'"><span class="bar" style="background:'+(om?esc(om.color):"#FF7A93")+'"></span>'+
+    '<span class="body"><span class="t">'+esc(e.title)+' '+shareTxt+'</span>'+
+    '<span class="meta">'+(when? "🕐 "+esc(when)+"　":"")+(e.loc? "📍 "+esc(e.loc)+"　":"")+"👤 "+(om?esc(om.name):"")+'</span>'+
+    (e.note? '<span class="meta">'+esc(e.note)+'</span>' : "")+
+    (remTxt? '<span style="display:block; margin-top:5px;">'+remTxt+'</span>' : "")+
+    '</span></button>';
+}
+function renderDay(){
+  $("dayTitle").textContent = "📅 " + fmtDate(S.sel) + (S.sel===todayStr()? " · 今天" : "");
+  var notes = DB.notes.filter(function(n){ return n.date===S.sel; });
+  if(!DB.members.length){
+    $("dayNotesList").innerHTML='<p style="color:var(--ink2); font-size:14px; margin:8px 0 2px;">先新增家人成員，就能標註每個人在哪裡。</p>';
+  } else if(!notes.length){
+    $("dayNotesList").innerHTML='<p style="color:var(--ink2); font-size:14px; margin:8px 0 2px;">這天還沒有人標註位置，點「＋ 標註我」開始。</p>';
+  } else {
+    $("dayNotesList").innerHTML = notes.map(function(n){
+      var m=member(n.memberId); if(!m) return "";
+      return '<div class="note-row"><span class="who" style="background:'+esc(m.color)+'">'+esc(m.emoji)+'</span>'+
+        '<div class="what"><b>'+esc(m.name)+'</b> · '+esc(n.where||"")+'<span>'+esc(n.doing||"")+'</span></div>'+
+        (n.memberId===S.me? '<button class="mini-btn" data-mynote="1">修改</button>' : "")+'</div>';
+    }).join("");
+    var mb=$("dayNotesList").querySelector("[data-mynote]"); if(mb) mb.addEventListener("click", openNoteForm);
+  }
+  var evs = visibleEvents().filter(function(e){ return e.date===S.sel; })
+    .sort(function(a,b){ return (a.time||"99")<(b.time||"99")? -1:1; });
+  $("dayEvCount").textContent = evs.length? "共 "+evs.length+" 個" : "";
+  $("dayEvents").innerHTML = evs.length? evs.map(function(e){ return evCard(e,false); }).join("")
+    : '<div class="empty"><div class="big">🌤️</div><p>這天沒有你看得到的行程<br/>點右下角 ＋ 新增一個吧</p></div>';
+  $("dayEvents").querySelectorAll("[data-ev]").forEach(function(b){ b.addEventListener("click", function(){ openEventForm(b.getAttribute("data-ev")); }); });
+}
+function renderRemind(){
+  var now=new Date();
+  var upcoming = visibleEvents().filter(function(e){ return e.date>=todayStr(); })
+    .sort(function(a,b){ return (a.date+(a.time||"")) < (b.date+(b.time||""))? -1:1; })
+    .slice(0,20);
+  var dueSoon = upcoming.filter(function(e){
+    if(e.remind<0) return false;
+    var t = parseD(e.date); if(e.time){ var p=e.time.split(":"); t.setHours(+p[0],+p[1]); }
+    var remindAt = t.getTime() - e.remind*60000;
+    return remindAt <= now.getTime() + 86400000 && t.getTime() >= now.getTime() - 86400000;
+  });
+  $("remindBdg").style.display = dueSoon.length? "flex":"none";
+  $("remindBdg").textContent = dueSoon.length;
+  var html="";
+  var pred = (S.unlocked && member(S.me))? periodPrediction() : null;
+  if(pred && pred.daysUntil<=7 && pred.daysUntil>=-2){
+    html += '<div class="card" style="margin-bottom:12px;"><div class="remind-item"><div class="remind-when"><div class="dd num">'+parseD(pred.next).getDate()+'</div><div class="mm">'+(parseD(pred.next).getMonth()+1)+'月</div></div>'+
+      '<div><b>🌸 生理期可能快來了</b><div style="color:var(--ink2); font-size:13.5px;">預測 '+fmtDate(pred.next)+' 開始（平均週期 '+pred.cycle+' 天）'+(pred.daysUntil===0? "，就是今天！" : pred.daysUntil>0? "，還有 "+pred.daysUntil+" 天" : "")+'</div></div></div></div>';
+  }
+  if(!upcoming.length){
+    html += '<div class="empty"><div class="big">🔔</div><p>接下來沒有行程<br/>新增行程時選好提醒時間，這裡就會出現。</p></div>';
+  } else {
+    html += upcoming.map(function(e){
+      var d=parseD(e.date); var om=member(e.ownerId);
+      var due = dueSoon.indexOf(e)>=0;
+      return '<div class="card" style="margin-bottom:10px;'+(due? "outline:2px solid var(--sun);":"")+'"><div class="remind-item">'+
+        '<div class="remind-when"><div class="dd num">'+d.getDate()+'</div><div class="mm">'+(d.getMonth()+1)+'月</div></div>'+
+        '<div style="flex:1; min-width:0;"><b>'+esc(e.title)+'</b> '+(e.vis==="private"? '<span class="tag private">🔒 私人</span>' : '<span class="tag shared">共享</span>')+
+        '<div style="color:var(--ink2); font-size:13.5px;">'+fmtDate(e.date)+(e.time? " "+esc(e.time):"")+(e.loc? " · 📍 "+esc(e.loc):"")+" · "+(om?esc(om.name):"")+(due? '<br/><span style="color:#8a6410; font-weight:700;">⏰ 提醒時間到了附近，記得準備！</span>':"")+'</div></div></div></div>';
+    }).join("");
+  }
+  $("remindList").innerHTML = html;
+}
+function renderPeriod(){
+  var box=$("periodBody");
+  if(!DB.members.length){ box.innerHTML='<div class="empty"><div class="big">🌸</div><p>先新增家人成員，再來紀錄。</p></div>'; return; }
+  if(!myPinSet(S.me)){
+    box.innerHTML='<div class="empty"><div class="big">🔐</div><p>你還沒設定 PIN<br/>先設定一組 4–6 位 PIN，生理期紀錄才會被鎖起來。</p><button class="btn" id="pSetPin">設定我的 PIN</button></div>';
+    $("pSetPin").addEventListener("click", function(){ openPin({ mode:"set", memberId:S.me }); });
+    return;
+  }
+  if(!S.unlocked){
+    box.innerHTML='<div class="empty"><div class="big">🔒</div><p>生理期紀錄已上鎖<br/>輸入你的 PIN 才看得到，別人完全看不到。</p><button class="btn" id="pUnlock">輸入 PIN 解鎖</button></div>';
+    $("pUnlock").addEventListener("click", function(){ openPin({ mode:"unlock", memberId:S.me }); });
+    return;
+  }
+  var ps=myPeriods(); var pred=periodPrediction();
+  var html="";
+  if(pred){
+    html += '<div class="predict"><div style="font-size:13.5px; font-weight:700; color:var(--pink-d);">下一次預測</div>'+
+      '<div class="big-day num">'+fmtDate(pred.next)+'</div>'+
+      '<div style="font-size:14px;">'+(pred.daysUntil>0? "還有 <b>"+pred.daysUntil+" 天</b>" : pred.daysUntil===0? "<b>預測就是今天</b>" : "已過預測日")+
+      ' · 預計到 '+fmtDate(pred.nextEnd)+'<br/>平均週期 '+pred.cycle+' 天 · 平均 '+pred.dur+' 天</div></div>';
+  } else {
+    html += '<div class="predict"><div style="font-size:15px; font-weight:900;">還沒有紀錄</div><div style="font-size:14px;">先記下這次的開始日，之後就能預測下一次。</div></div>';
+  }
+  html += '<button class="btn block" id="pAdd" style="margin:14px 0;">＋ 紀錄這次生理期</button>';
+  if(ps.length){
+    html += '<div class="card">' + ps.map(function(p){
+      var dur = p.end? diffDays(p.start,p.end)+1 : null;
+      return '<div class="kv"><span>'+fmtDate(p.start)+' ～ '+(p.end? fmtDate(p.end) : "進行中…")+'</span><b>'+(dur? dur+" 天":"")+'</b>'+
+        '<button class="mini-btn" data-pedit="'+p.id+'">編輯</button></div>';
+    }).join("") + "</div>";
+  }
+  box.innerHTML=html;
+  $("pAdd").addEventListener("click", function(){ openPeriodForm(null); });
+  box.querySelectorAll("[data-pedit]").forEach(function(b){ b.addEventListener("click", function(){ openPeriodForm(b.getAttribute("data-pedit")); }); });
+}
+function renderWidget(){
+  var t=todayStr();
+  $("wDate").textContent = fmtDate(t);
+  var evs=visibleEvents().filter(function(e){ return e.date===t; });
+  $("wBig").textContent = evs.length? "今天有 "+evs.length+" 個行程" : "今天沒有行程 🌤️";
+  $("wItems").innerHTML = evs.slice(0,3).map(function(e){ return '<div class="w-item">'+(e.time? esc(e.time)+" " : "")+esc(e.title)+'</div>'; }).join("");
+}
+function renderAll(){ renderSyncPill(); renderMembers(); renderCal(); renderDay(); renderRemind(); renderPeriod(); renderWidget(); }
+
+/* ================= 分頁切換 ================= */
+document.querySelectorAll("nav.tabs button").forEach(function(b){
+  b.addEventListener("click", function(){
+    S.view=b.getAttribute("data-view");
+    document.querySelectorAll("nav.tabs button").forEach(function(x){ x.classList.toggle("on", x===b); });
+    document.querySelectorAll(".view").forEach(function(v){ v.classList.remove("active"); });
+    $("view-"+S.view).classList.add("active");
+    $("fab").style.display = (S.view==="cal")? "flex":"none";
+    window.scrollTo(0,0);
+  });
+});
+$("prevM").addEventListener("click", function(){ var p=S.cursor.split("-"); var d=new Date(+p[0], +p[1]-2, 1); S.cursor=ymd(d).slice(0,7); renderCal(); });
+$("nextM").addEventListener("click", function(){ var p=S.cursor.split("-"); var d=new Date(+p[0], +p[1], 1); S.cursor=ymd(d).slice(0,7); renderCal(); });
+$("todayBtn").addEventListener("click", function(){ S.cursor=todayStr().slice(0,7); S.sel=todayStr(); renderCal(); renderDay(); });
+
+/* ================= 事件表單 ================= */
+var evForm = { id:null, vis:"shared", shareAll:true, shareTo:[], remind:15 };
+function chipRowWire(rowId, attr, single, cb){
+  $(rowId).querySelectorAll("[data-"+attr+"]").forEach(function(c){
+    c.addEventListener("click", function(){
+      if(single) $(rowId).querySelectorAll("[data-"+attr+"]").forEach(function(x){ x.classList.remove("on"); });
+      c.classList.toggle("on", single? true : !c.classList.contains("on"));
+      cb();
+    });
+  });
+}
+function evFormReadChips(){
+  evForm.vis = $("evVisRow").querySelector(".chip.on").getAttribute("data-vis");
+  evForm.remind = +$("evRemindRow").querySelector(".chip.on").getAttribute("data-remind");
+  var allChip = $("evShareRow").querySelector('[data-share="all"]');
+  evForm.shareAll = !!(allChip && allChip.classList.contains("on"));
+  evForm.shareTo = [];
+  $("evShareRow").querySelectorAll("[data-share]:not([data-share='all'])").forEach(function(c){ if(c.classList.contains("on")) evForm.shareTo.push(c.getAttribute("data-share")); });
+  $("evShareBox").style.display = evForm.vis==="shared"? "block":"none";
+}
+function buildShareRow(){
+  var others = DB.members.filter(function(m){ return m.id!==S.me; });
+  $("evShareRow").innerHTML = '<button class="chip'+(evForm.shareAll?" on":"")+'" data-share="all">👨‍👩‍👧 全家人</button>' +
+    others.map(function(m){ return '<button class="chip'+(evForm.shareTo.indexOf(m.id)>=0 && !evForm.shareAll? " on":"")+'" data-share="'+m.id+'">'+esc(m.emoji)+" "+esc(m.name)+'</button>'; }).join("");
+  $("evShareRow").querySelectorAll("[data-share]").forEach(function(c){
+    c.addEventListener("click", function(){
+      var v=c.getAttribute("data-share");
+      if(v==="all"){ evForm.shareAll=true; evForm.shareTo=[]; }
+      else {
+        evForm.shareAll=false;
+        var i=evForm.shareTo.indexOf(v);
+        if(i>=0) evForm.shareTo.splice(i,1); else evForm.shareTo.push(v);
+        if(!evForm.shareTo.length) evForm.shareAll=true;
+      }
+      buildShareRow();
+    });
+  });
+}
+function setChips(rowId, attr, val){
+  $(rowId).querySelectorAll("[data-"+attr+"]").forEach(function(c){ c.classList.toggle("on", c.getAttribute("data-"+attr)===String(val)); });
+}
+function openEventForm(id){
+  if(!DB.members.length){ toast("先到「家人」頁新增成員"); return; }
+  if(!S.me){ toast("先選一位家人身分"); return; }
+  var e = id? DB.events.filter(function(x){ return x.id===id; })[0] : null;
+  if(e && e.vis==="private" && !S.unlocked){ toast("私人行程要先解鎖才看得到"); return; }
+  evForm = e? { id:e.id, vis:e.vis, shareAll:e.shareAll, shareTo:e.shareTo.slice(), remind:e.remind }
+            : { id:null, vis:"shared", shareAll:true, shareTo:[], remind:15 };
+  $("evFormTitle").textContent = e? "編輯行程" : "新增行程";
+  $("evTitle").value = e? e.title : "";
+  $("evDate").value = e? e.date : S.sel;
+  $("evTime").value = e? e.time : "";
+  $("evLoc").value = e? e.loc : "";
+  $("evNote").value = e? e.note : "";
+  setChips("evVisRow","vis",evForm.vis);
+  setChips("evRemindRow","remind",evForm.remind);
+  buildShareRow(); evFormReadChips();
+  $("evDeleteRow").style.display = e? "flex":"none";
+  openSheet("sheet-event");
+}
+chipRowWire("evVisRow","vis",true,evFormReadChips);
+chipRowWire("evRemindRow","remind",true,evFormReadChips);
+$("fab").addEventListener("click", function(){ openEventForm(null); });
+$("evSave").addEventListener("click", function(){
+  evFormReadChips();
+  var title=$("evTitle").value.trim();
+  if(!title){ toast("先填行程名稱"); return; }
+  var date=$("evDate").value || S.sel;
+  var rec = { id: evForm.id || uid(), ownerId:S.me, title:title, date:date, time:$("evTime").value||"",
+    loc:$("evLoc").value.trim(), note:$("evNote").value.trim(),
+    vis:evForm.vis, shareAll: evForm.vis==="shared"? evForm.shareAll : true,
+    shareTo: evForm.vis==="shared"? evForm.shareTo : [], remind:evForm.remind };
+  var done=function(){ closeSheets(); S.sel=date; S.cursor=date.slice(0,7); renderAll(); toast("已儲存 ✓"); };
+  if(cloud()){
+    $("evSave").disabled=true;
+    cloudUpsert("upsert_event", rec).then(function(){ $("evSave").disabled=false; done(); })
+      .catch(function(){ $("evSave").disabled=false; toast("同步失敗，請檢查網路或網址"); });
+  } else {
+    var i=DB.events.findIndex(function(x){ return x.id===rec.id; });
+    if(i>=0) DB.events[i]=rec; else DB.events.push(rec);
+    saveLocal(); done();
+  }
+});
+$("evDelete").addEventListener("click", function(){
+  var id=evForm.id; if(!id) return;
+  askConfirm("刪除行程？", "刪掉就看不到了。", function(){
+    if(cloud()){
+      var rec=DB.events.filter(function(x){return x.id===id;})[0]; if(rec) rec.deleted=true;
+      cloudUpsert("upsert_event", rec||{id:id, deleted:true}).then(function(){ renderAll(); toast("已刪除"); }).catch(function(){ toast("同步失敗"); });
+    } else {
+      DB.events=DB.events.filter(function(x){ return x.id!==id; }); saveLocal(); renderAll(); toast("已刪除");
+    }
+  });
+});
+
+/* ================= 每日狀態表單 ================= */
+var noteFormWhere="";
+function openNoteForm(){
+  if(!S.me){ toast("先選一位家人身分"); return; }
+  var n = DB.notes.filter(function(x){ return x.memberId===S.me && x.date===S.sel; })[0];
+  $("noteDateHint").textContent = fmtDate(S.sel) + " · " + (member(S.me)? member(S.me).name : "");
+  noteFormWhere = n? n.where : "";
+  $("noteWhereTxt").value = "";
+  $("noteDoing").value = n? n.doing : "";
+  $("noteWhereRow").querySelectorAll("[data-where]").forEach(function(c){ c.classList.toggle("on", c.getAttribute("data-where")===noteFormWhere); });
+  $("noteDeleteRow").style.display = n? "flex":"none";
+  openSheet("sheet-note");
+}
+$("noteWhereRow").querySelectorAll("[data-where]").forEach(function(c){
+  c.addEventListener("click", function(){
+    var on=c.classList.contains("on");
+    $("noteWhereRow").querySelectorAll("[data-where]").forEach(function(x){ x.classList.remove("on"); });
+    if(!on){ c.classList.add("on"); noteFormWhere=c.getAttribute("data-where"); $("noteWhereTxt").value=""; }
+    else noteFormWhere="";
+  });
+});
+$("editMyNoteBtn").addEventListener("click", openNoteForm);
+$("noteSave").addEventListener("click", function(){
+  var where = $("noteWhereTxt").value.trim() || noteFormWhere;
+  if(!where){ toast("先選一個地點"); return; }
+  var old = DB.notes.filter(function(x){ return x.memberId===S.me && x.date===S.sel; })[0];
+  var rec = { id: old? old.id : uid(), memberId:S.me, date:S.sel, where:where, doing:$("noteDoing").value.trim() };
+  var done=function(){ closeSheets(); renderAll(); toast("已標註 📍"); };
+  if(cloud()){
+    cloudUpsert("upsert_note", rec).then(done).catch(function(){ toast("同步失敗"); });
+  } else {
+    var i=DB.notes.findIndex(function(x){ return x.id===rec.id; });
+    if(i>=0) DB.notes[i]=rec; else DB.notes.push(rec);
+    saveLocal(); done();
+  }
+});
+$("noteDelete").addEventListener("click", function(){
+  var old = DB.notes.filter(function(x){ return x.memberId===S.me && x.date===S.sel; })[0]; if(!old) return;
+  askConfirm("刪除標註？", "", function(){
+    if(cloud()){ var r=Object.assign({}, old); r.deleted=true; cloudUpsert("upsert_note", r).then(function(){ renderAll(); }); }
+    else { DB.notes=DB.notes.filter(function(x){ return x.id!==old.id; }); saveLocal(); renderAll(); }
+    closeSheets(); toast("已刪除");
+  });
+});
+
+/* ================= 生理期表單 ================= */
+var periodFormId=null;
+function openPeriodForm(id){
+  var p = id? DB.periods.filter(function(x){ return x.id===id; })[0] : null;
+  periodFormId = p? p.id : null;
+  $("pStart").value = p? p.start : todayStr();
+  $("pEnd").value = p? (p.end||"") : "";
+  $("pDeleteRow").style.display = p? "flex":"none";
+  openSheet("sheet-period");
+}
+$("pStartToday").addEventListener("click", function(){ $("pStart").value=todayStr(); });
+$("pEndToday").addEventListener("click", function(){ $("pEnd").value=todayStr(); });
+$("pSave").addEventListener("click", function(){
+  var st=$("pStart").value; if(!st){ toast("先選開始日"); return; }
+  var en=$("pEnd").value||"";
+  if(en && en<st){ toast("結束日要比開始日晚"); return; }
+  var rec={ id: periodFormId||uid(), memberId:S.me, start:st, end:en };
+  var done=function(){ closeSheets(); renderAll(); toast("已紀錄 🌸"); };
+  if(cloud()){ cloudUpsert("upsert_period", rec).then(done).catch(function(){ toast("同步失敗"); }); }
+  else {
+    var i=DB.periods.findIndex(function(x){ return x.id===rec.id; });
+    if(i>=0) DB.periods[i]=rec; else DB.periods.push(rec);
+    saveLocal(); done();
+  }
+});
+$("pDelete").addEventListener("click", function(){
+  if(!periodFormId) return;
+  var id=periodFormId;
+  askConfirm("刪除這筆紀錄？", "", function(){
+    if(cloud()){ var r=DB.periods.filter(function(x){return x.id===id;})[0]||{id:id}; var rr=Object.assign({}, r); rr.deleted=true; cloudUpsert("upsert_period", rr).then(function(){ renderAll(); }); }
+    else { DB.periods=DB.periods.filter(function(x){ return x.id!==id; }); saveLocal(); renderAll(); }
+    toast("已刪除");
+  });
+});
+
+/* ================= 成員表單 ================= */
+var memForm = { id:null, emoji:EMOJIS[1], color:COLORS[0] };
+function openMemberForm(id){
+  var m = id? member(id) : null;
+  memForm = { id: m? m.id : null, emoji: m? m.emoji : EMOJIS[Math.floor(Math.random()*EMOJIS.length)], color: m? m.color : COLORS[DB.members.length % COLORS.length] };
+  $("memFormTitle").textContent = m? "編輯家人" : "新增家人";
+  $("memName").value = m? m.name : "";
+  $("memEmojiRow").innerHTML = EMOJIS.map(function(e){ return '<button class="chip'+(e===memForm.emoji?" on":"")+'" data-emo="'+e+'" style="font-size:20px; padding:8px 13px;">'+e+'</button>'; }).join("");
+  $("memEmojiRow").querySelectorAll("[data-emo]").forEach(function(c){ c.addEventListener("click", function(){ memForm.emoji=c.getAttribute("data-emo"); openMemberFormRefresh(); }); });
+  $("memColorRow").innerHTML = COLORS.map(function(c){ return '<button class="swatch'+(c===memForm.color?" on":"")+'" data-col="'+c+'" style="background:'+c+'" aria-label="顏色"></button>'; }).join("");
+  $("memColorRow").querySelectorAll("[data-col]").forEach(function(c){ c.addEventListener("click", function(){ memForm.color=c.getAttribute("data-col"); openMemberFormRefresh(); }); });
+  var ex=$("memExtra");
+  if(m){
+    var pinSet = myPinSet(m.id);
+    ex.innerHTML = '<label class="flabel">PIN 密碼鎖</label>'+
+      '<p style="font-size:13.5px; color:var(--ink2); margin:0 0 10px;">'+(pinSet? "已設定 PIN。換 PIN 要先輸入目前身分並解鎖。" : "還沒設定 PIN，私人行程和生理期紀錄還沒有鎖。")+'</p>'+
+      '<button class="btn soft block" id="memPinBtn">'+(pinSet? "重新設定 PIN" : "設定 PIN")+'</button>'+
+      '<div class="sheet-actions"><button class="btn danger block" id="memDelBtn">刪除這位家人</button></div>';
+    $("memPinBtn").addEventListener("click", function(){ closeSheets(); openPin({ mode:"set", memberId:m.id, title:"設定 "+m.name+" 的 PIN" }); });
+    $("memDelBtn").addEventListener("click", function(){
+      askConfirm("刪除 "+m.name+"？", "這位家人的行程、標註和紀錄會一起從這支手機移除（雲端模式請以後端為準）。", function(){
+        DB.members=DB.members.filter(function(x){ return x.id!==m.id; });
+        DB.events=DB.events.filter(function(x){ return x.ownerId!==m.id; });
+        DB.notes=DB.notes.filter(function(x){ return x.memberId!==m.id; });
+        DB.periods=DB.periods.filter(function(x){ return x.memberId!==m.id; });
+        delete DB.pins[m.id];
+        if(S.me===m.id){ S.me=DB.members.length? DB.members[0].id : null; S.unlocked=false; S.pin=""; }
+        saveLocal(); closeSheets(); renderAll(); toast("已刪除");
+      });
+    });
+  } else ex.innerHTML = '<p style="font-size:13.5px; color:var(--ink2); margin-top:14px;">新增後，記得幫這位家人設定 PIN，私人內容才會被鎖起來。</p>';
+  openSheet("sheet-member");
+}
+function openMemberFormRefresh(){
+  $("memEmojiRow").querySelectorAll("[data-emo]").forEach(function(c){ c.classList.toggle("on", c.getAttribute("data-emo")===memForm.emoji); });
+  $("memColorRow").querySelectorAll("[data-col]").forEach(function(c){ c.classList.toggle("on", c.getAttribute("data-col")===memForm.color); });
+}
+$("addMemberBtn2").addEventListener("click", function(){ openMemberForm(null); });
+$("memSave").addEventListener("click", function(){
+  var name=$("memName").value.trim();
+  if(!name){ toast("先填名字"); return; }
+  if(memForm.id){ var m=member(memForm.id); if(m){ m.name=name; m.emoji=memForm.emoji; m.color=memForm.color; } }
+  else {
+    var nm={ id:uid(), name:name, emoji:memForm.emoji, color:memForm.color };
+    DB.members.push(nm);
+    if(!S.me){ S.me=nm.id; S.unlocked=true; }
+  }
+  saveLocal(); closeSheets(); renderAll(); toast("已儲存 ✓");
+  if(cloud()) toast("成員名單以雲端為準，已在本機同步顯示");
+});
+
+/* ================= 設定：同步 / 備份 ================= */
+$("saveSyncBtn").addEventListener("click", function(){
+  var u=$("syncUrlIn").value.trim();
+  if(!u){ toast("先貼上同步網址"); return; }
+  if(u.indexOf("http")!==0){ toast("網址格式不對"); return; }
+  settings.syncUrl=u; saveSettings(); S.pin=""; S.unlocked=false;
+  toast("已儲存，連線中…");
+  cloudLoadMembers().then(function(){ return cloudLoadData(); }).then(function(){ renderAll(); toast(S.cloudError? "連線失敗，先用本機資料" : "已連上雲端 ☁️"); });
+});
+$("clearSyncBtn").addEventListener("click", function(){
+  askConfirm("清除同步網址？", "清除後回到本機模式，資料只存在這支手機，不再互通。", function(){
+    settings.syncUrl=""; saveSettings(); renderAll(); toast("已回到本機模式");
+  });
+});
+$("wipeBtn").addEventListener("click", function(){
+  askConfirm("清除本機資料？", "這支手機上的成員、行程、標註、生理期與 PIN 都會被清掉。", function(){
+    DB={ members:[], events:[], notes:[], periods:[], pins:{} }; S.me=null; S.pin=""; S.unlocked=false;
+    saveLocal(); renderAll(); toast("本機資料已清除");
+  });
+});
+
+/* CSV 匯出 / 匯入（Excel 可開） */
+function csvCell(v){ v=String(v==null?"":v); return /[",\n]/.test(v)? '"'+v.replace(/"/g,'""')+'"' : v; }
+$("exportBtn").addEventListener("click", function(){
+  var rows=[["type","id","member_id","member_name","date","start","end","time","title","where","doing","location","visibility","share_all","share_to","remind","note"]];
+  DB.members.forEach(function(m){ rows.push(["member",m.id,"",m.name,"","","","","","","","","","","","",""]); rows[rows.length-1][15]=m.emoji+"|"+m.color; });
+  DB.events.forEach(function(e){ var om=member(e.ownerId); rows.push(["event",e.id,e.ownerId,om?om.name:"",e.date,"","",e.time,e.title,"","",e.loc,e.vis, e.shareAll?"1":"0", e.shareTo.join(";"), e.remind, e.note]); });
+  DB.notes.forEach(function(n){ var m=member(n.memberId); rows.push(["note",n.id,n.memberId,m?m.name:"",n.date,"","","","",n.where,n.doing,"","","","","",""]); });
+  if(S.unlocked) DB.periods.filter(function(p){ return p.memberId===S.me; }).forEach(function(p){ rows.push(["period",p.id,p.memberId,"","",p.start,p.end,"","","","","","","","","",""]); });
+  var csv="﻿"+rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download="家人行事曆備份-"+todayStr()+".csv"; a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  toast("已下載 CSV 備份 ⬇");
+});
+function parseCSV(text){
+  var rows=[], row=[], cur="", q=false;
+  text=text.replace(/^﻿/,"");
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===","){ row.push(cur); cur=""; }
+    else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n") i++; row.push(cur); cur=""; if(row.length>1||row[0]!=="") rows.push(row); row=[]; }
+    else cur+=c;
+  }
+  if(cur!==""||row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+$("importFile").addEventListener("change", function(){
+  var f=this.files[0]; if(!f) return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var rows=parseCSV(String(rd.result));
+      if(rows.length<2) throw new Error("empty");
+      var head=rows[0]; var ix={}; head.forEach(function(h,i){ ix[h.trim()]=i; });
+      var get=function(r,k){ return r[ix[k]]!=null? String(r[ix[k]]).trim() : ""; };
+      var nm={ members:[], events:[], notes:[], periods:[], pins:DB.pins };
+      rows.slice(1).forEach(function(r){
+        var t=get(r,"type");
+        if(t==="member"){ var extra=get(r,"remind").split("|"); nm.members.push({ id:get(r,"id")||uid(), name:get(r,"member_name")||"家人", emoji:extra[0]||"😊", color:extra[1]||"#FF7A93" }); }
+        else if(t==="event"){ nm.events.push({ id:get(r,"id")||uid(), ownerId:get(r,"member_id"), title:get(r,"title"), date:get(r,"date")||todayStr(), time:get(r,"time"), loc:get(r,"location"), note:get(r,"note"), vis:get(r,"visibility")==="private"?"private":"shared", shareAll:get(r,"share_all")!=="0", shareTo:get(r,"share_to")? get(r,"share_to").split(";").filter(Boolean):[], remind: get(r,"remind")===""? 15 : +get(r,"remind") }); }
+        else if(t==="note"){ nm.notes.push({ id:get(r,"id")||uid(), memberId:get(r,"member_id"), date:get(r,"date")||todayStr(), where:get(r,"where"), doing:get(r,"doing") }); }
+        else if(t==="period"){ nm.periods.push({ id:get(r,"id")||uid(), memberId:get(r,"member_id"), start:get(r,"start"), end:get(r,"end") }); }
+      });
+      if(!nm.members.length) throw new Error("no members");
+      askConfirm("用這份備份還原？", "目前這支手機上的資料會被備份內容取代（PIN 不受影響）。", function(){
+        DB=nm; S.me=DB.members[0].id; S.unlocked=false; S.pin="";
+        saveLocal(); renderAll(); toast("已還原 ✓");
+      });
+    }catch(e){ toast("這個檔案讀不懂，請用本頁匯出的 CSV"); }
+    $("importFile").value="";
+  };
+  rd.readAsText(f);
+});
+
+/* ================= 啟動 ================= */
+renderAll();
+if(cloud()){
+  cloudLoadMembers().then(function(){ return cloudLoadData(); }).then(renderAll);
+}
+</script>
+</body>
+</html>
