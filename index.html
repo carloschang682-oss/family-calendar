@@ -442,9 +442,11 @@
       <h2 id="evFormTitle">新增行程</h2>
       <label class="flabel">行程名稱</label>
       <input class="txtin" id="evTitle" placeholder="例如：家庭聚餐、看醫生…" maxlength="60" />
+      <label class="flabel">日期</label>
+      <input class="txtin" id="evDate" type="date" />
       <div class="two">
-        <div><label class="flabel">日期</label><input class="txtin" id="evDate" type="date" /></div>
-        <div><label class="flabel">時間（可不填）</label><input class="txtin" id="evTime" type="time" /></div>
+        <div><label class="flabel">開始時間（可不填）</label><input class="txtin" id="evTime" type="time" /></div>
+        <div><label class="flabel">結束時間（可不填）</label><input class="txtin" id="evEndTime" type="time" /></div>
       </div>
       <label class="flabel">地點（可不填）</label>
       <input class="txtin" id="evLoc" placeholder="例如：阿嬤家、診所…" maxlength="40" />
@@ -677,7 +679,7 @@ function normEvent(e){
   var shareTo = Array.isArray(shareWith)? shareWith.map(String) : String(shareWith||"").split(",").map(function(x){ return x.trim(); }).filter(Boolean);
   var visRaw = e.vis||e.visibility||"";
   return { id:String(e.event_id||e.id||uid()), ownerId:String(e.ownerId||e.owner_id||e.member_id||""), title:e.title||"", date:normDateStr(e.date)||todayStr(),
-    time:e.time||e.start_time||"", loc:e.loc||e.location||"", note:e.note||"",
+    time:e.time||e.start_time||"", endTime:e.endTime||e.end_time||"", loc:e.loc||e.location||"", note:e.note||"",
     vis:visRaw==="private"?"private":"shared",
     shareAll: (e.shareAll!=null? e.shareAll : (visRaw==="shared_all" || e.share_all===true || e.share_all==="1" || e.shared_with==="all" || e.sharedWith==="all")),
     shareTo: shareTo,
@@ -692,7 +694,7 @@ function normPeriod(p){
 function toCloudRecord(action, rec){
   rec = rec || {};
   if(action==="upsert_event"){
-    return { event_id:rec.event_id||rec.id||"", owner_id:rec.owner_id||rec.ownerId||S.me||"", title:rec.title||"", date:rec.date||"", start_time:rec.start_time||rec.time||"", end_time:rec.end_time||"", location:rec.location!=null? rec.location : (rec.loc||""), note:rec.note||"", visibility: rec.visibility||(rec.vis==="private"? "private" : (rec.shareAll? "shared_all" : "shared_pick")), share_with: rec.share_with!=null? rec.share_with : (Array.isArray(rec.shareTo)? rec.shareTo.join(",") : (rec.shareTo||"")), remind_minutes: rec.remind_minutes!=null? rec.remind_minutes : (rec.remind!=null? rec.remind : 15), deleted: !!rec.deleted };
+    return { event_id:rec.event_id||rec.id||"", owner_id:rec.owner_id||rec.ownerId||S.me||"", title:rec.title||"", date:rec.date||"", start_time:rec.start_time||rec.time||"", end_time:rec.end_time||rec.endTime||"", location:rec.location!=null? rec.location : (rec.loc||""), note:rec.note||"", visibility: rec.visibility||(rec.vis==="private"? "private" : (rec.shareAll? "shared_all" : "shared_pick")), share_with: rec.share_with!=null? rec.share_with : (Array.isArray(rec.shareTo)? rec.shareTo.join(",") : (rec.shareTo||"")), remind_minutes: rec.remind_minutes!=null? rec.remind_minutes : (rec.remind!=null? rec.remind : 15), deleted: !!rec.deleted };
   }
   if(action==="upsert_note"){
     return { note_id:rec.note_id||rec.id||"", owner_id:rec.owner_id||rec.ownerId||rec.memberId||S.me||"", date:rec.date||"", place:rec.place!=null? rec.place : (rec.where||""), activity:rec.activity!=null? rec.activity : (rec.doing||""), visibility:rec.visibility||"shared_all", share_with:rec.share_with||"", deleted: !!rec.deleted };
@@ -912,7 +914,7 @@ function renderCal(){
 }
 function evCard(e, showDate){
   var om=member(e.ownerId);
-  var when = (showDate? fmtDate(e.date)+" " : "") + (e.time? e.time : "");
+  var when = (showDate? fmtDate(e.date)+" " : "") + (e.time? (e.endTime? e.time+"–"+e.endTime : e.time) : (e.endTime? "–"+e.endTime : ""));
   var shareTxt = e.vis==="private" ? '<span class="tag private">🔒 私人</span>'
     : '<span class="tag shared">共享'+(e.shareAll? " · 全家人" : " · "+e.shareTo.map(function(id){ var m=member(id); return m?esc(m.name):""; }).filter(Boolean).join("、"))+'</span>';
   var remTxt = e.remind>=0 ? '<span class="tag remind">🔔 '+(e.remind===0?"準時提醒": e.remind>=1440? "提前 1 天" : e.remind>=60? "提前 1 小時" : "提前 "+e.remind+" 分鐘")+'</span>' : "";
@@ -974,7 +976,7 @@ function renderRemind(){
       return '<div class="card" style="margin-bottom:10px;'+(due? "outline:2px solid var(--sun);":"")+'"><div class="remind-item">'+
         '<div class="remind-when"><div class="dd num">'+d.getDate()+'</div><div class="mm">'+(d.getMonth()+1)+'月</div></div>'+
         '<div style="flex:1; min-width:0;"><b>'+esc(e.title)+'</b> '+(e.vis==="private"? '<span class="tag private">🔒 私人</span>' : '<span class="tag shared">共享</span>')+
-        '<div style="color:var(--ink2); font-size:13.5px;">'+fmtDate(e.date)+(e.time? " "+esc(e.time):"")+(e.loc? " · 📍 "+esc(e.loc):"")+" · "+(om?esc(om.name):"")+(due? '<br/><span style="color:#8a6410; font-weight:700;">⏰ 提醒時間到了附近，記得準備！</span>':"")+'</div></div></div></div>';
+        '<div style="color:var(--ink2); font-size:13.5px;">'+fmtDate(e.date)+(e.time? " "+esc(e.endTime? e.time+"–"+e.endTime : e.time):(e.endTime? " –"+esc(e.endTime):""))+(e.loc? " · 📍 "+esc(e.loc):"")+" · "+(om?esc(om.name):"")+(due? '<br/><span style="color:#8a6410; font-weight:700;">⏰ 提醒時間到了附近，記得準備！</span>':"")+'</div></div></div></div>';
     }).join("");
   }
   $("remindList").innerHTML = html;
@@ -1090,6 +1092,7 @@ function openEventForm(id){
   $("evTitle").value = e? e.title : "";
   $("evDate").value = e? e.date : S.sel;
   $("evTime").value = e? e.time : "";
+  $("evEndTime").value = e? (e.endTime||"") : "";
   $("evLoc").value = e? e.loc : "";
   $("evNote").value = e? e.note : "";
   setChips("evVisRow","vis",evForm.vis);
@@ -1106,7 +1109,9 @@ $("evSave").addEventListener("click", function(){
   var title=$("evTitle").value.trim();
   if(!title){ toast("先填行程名稱"); return; }
   var date=$("evDate").value || S.sel;
-  var rec = { id: evForm.id || uid(), ownerId:S.me, title:title, date:date, time:$("evTime").value||"",
+  var st=$("evTime").value||"", en=$("evEndTime").value||"";
+  if(st && en && en < st){ toast("結束時間比開始時間早，檢查一下"); return; }
+  var rec = { id: evForm.id || uid(), ownerId:S.me, title:title, date:date, time:st, endTime:en,
     loc:$("evLoc").value.trim(), note:$("evNote").value.trim(),
     vis:evForm.vis, shareAll: evForm.vis==="shared"? evForm.shareAll : true,
     shareTo: evForm.vis==="shared"? evForm.shareTo : [], remind:evForm.remind };
@@ -1297,7 +1302,7 @@ function csvCell(v){ v=String(v==null?"":v); return /[",\n]/.test(v)? '"'+v.repl
 $("exportBtn").addEventListener("click", function(){
   var rows=[["type","id","member_id","member_name","date","start","end","time","title","where","doing","location","visibility","share_all","share_to","remind","note"]];
   DB.members.forEach(function(m){ rows.push(["member",m.id,"",m.name,"","","","","","","","","","","","",""]); rows[rows.length-1][15]=m.emoji+"|"+m.color; });
-  DB.events.forEach(function(e){ var om=member(e.ownerId); rows.push(["event",e.id,e.ownerId,om?om.name:"",e.date,"","",e.time,e.title,"","",e.loc,e.vis, e.shareAll?"1":"0", e.shareTo.join(";"), e.remind, e.note]); });
+  DB.events.forEach(function(e){ var om=member(e.ownerId); rows.push(["event",e.id,e.ownerId,om?om.name:"",e.date,"",e.endTime||"",e.time,e.title,"","",e.loc,e.vis, e.shareAll?"1":"0", e.shareTo.join(";"), e.remind, e.note]); });
   DB.notes.forEach(function(n){ var m=member(n.memberId); rows.push(["note",n.id,n.memberId,m?m.name:"",n.date,"","","","",n.where,n.doing,"","","","","",""]); });
   if(S.unlocked) DB.periods.filter(function(p){ return p.memberId===S.me; }).forEach(function(p){ rows.push(["period",p.id,p.memberId,"","",p.start,p.end,"","","","","","","","","",""]); });
   var csv="﻿"+rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
@@ -1334,7 +1339,7 @@ $("importFile").addEventListener("change", function(){
       rows.slice(1).forEach(function(r){
         var t=get(r,"type");
         if(t==="member"){ var extra=get(r,"remind").split("|"); nm.members.push({ id:get(r,"id")||uid(), name:get(r,"member_name")||"家人", emoji:extra[0]||"😊", color:extra[1]||"#FF7A93" }); }
-        else if(t==="event"){ nm.events.push({ id:get(r,"id")||uid(), ownerId:get(r,"member_id"), title:get(r,"title"), date:get(r,"date")||todayStr(), time:get(r,"time"), loc:get(r,"location"), note:get(r,"note"), vis:get(r,"visibility")==="private"?"private":"shared", shareAll:get(r,"share_all")!=="0", shareTo:get(r,"share_to")? get(r,"share_to").split(";").filter(Boolean):[], remind: get(r,"remind")===""? 15 : +get(r,"remind") }); }
+        else if(t==="event"){ nm.events.push({ id:get(r,"id")||uid(), ownerId:get(r,"member_id"), title:get(r,"title"), date:get(r,"date")||todayStr(), time:get(r,"time"), endTime:get(r,"end"), loc:get(r,"location"), note:get(r,"note"), vis:get(r,"visibility")==="private"?"private":"shared", shareAll:get(r,"share_all")!=="0", shareTo:get(r,"share_to")? get(r,"share_to").split(";").filter(Boolean):[], remind: get(r,"remind")===""? 15 : +get(r,"remind") }); }
         else if(t==="note"){ nm.notes.push({ id:get(r,"id")||uid(), memberId:get(r,"member_id"), date:get(r,"date")||todayStr(), where:get(r,"where"), doing:get(r,"doing") }); }
         else if(t==="period"){ nm.periods.push({ id:get(r,"id")||uid(), memberId:get(r,"member_id"), start:get(r,"start"), end:get(r,"end") }); }
       });
