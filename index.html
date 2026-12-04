@@ -51,15 +51,17 @@
         }
       }
       *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-      html,body{margin:0;padding:0;}
+      html,body{margin:0;padding:0;height:100%;}
       body{
         font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
         background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
         background-attachment:fixed;
         color:var(--ink);
         font-size:16px; line-height:1.5;
-        padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 12px);
+        height:100dvh; overflow:hidden;
       }
+      #appRoot{display:flex; flex-direction:column; height:100dvh; max-height:100dvh;}
+      #appRoot main{flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:24px; min-height:0;}
       button,[role="button"],select,input,textarea,label.chip{min-height:44px;}
       button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
       input,select,textarea{font-family:inherit; font-size:16px; color:var(--ink);}
@@ -203,15 +205,15 @@
 
       /* ---------- FAB & tab bar ---------- */
       .fab{
-        position:fixed; right:18px; bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px); z-index:40;
+        position:fixed; right:18px; bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 34px); z-index:40;
         width:60px; height:60px; border-radius:50%; background:var(--pink); color:#fff;
         font-size:30px; font-weight:900; box-shadow:0 8px 22px rgba(231,84,111,.45);
         display:flex; align-items:center; justify-content:center;
       }
       nav.tabs{
-        position:fixed; left:0; right:0; bottom:0; z-index:40;
-        height:calc(var(--tab-h) + env(safe-area-inset-bottom));
-        padding-bottom:env(safe-area-inset-bottom);
+        position:relative; z-index:40; flex:none;
+        height:calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px);
+        padding-bottom:calc(env(safe-area-inset-bottom) + 10px);
         background:var(--card); border-top:1px solid var(--line);
         display:flex; box-shadow:0 -4px 18px rgba(0,0,0,.06);
       }
@@ -242,7 +244,9 @@
       .sheet .grab{width:44px; height:5px; border-radius:3px; background:var(--line); margin:4px auto 10px;}
       .sheet h2{font-size:19px; font-weight:900; margin:2px 0 6px; text-align:center;}
       .sheet .hint{text-align:center; color:var(--ink2); font-size:13.5px; margin:0 0 8px;}
-      .sheet-actions{display:flex; gap:10px; margin-top:20px;}
+      .sheet-actions{display:flex; gap:10px; margin-top:20px; position:sticky; bottom:0; background:var(--bg); padding:10px 0 4px; z-index:2;}
+      .sheet-close{position:absolute; top:10px; right:12px; width:44px; height:44px; border-radius:50%; background:var(--card); box-shadow:var(--shadow); font-size:20px; font-weight:900; display:flex; align-items:center; justify-content:center; z-index:3;}
+      .sheet{position:fixed;}
       .sheet-actions .btn{flex:1;}
 
       .pin-dots{display:flex; gap:14px; justify-content:center; margin:16px 0 6px;}
@@ -434,7 +438,7 @@
 
     <!-- sheet: 事件 -->
     <div class="sheet" id="sheet-event">
-      <div class="grab"></div>
+      <div class="grab"></div><button class="sheet-close" data-close aria-label="返回">✕</button>
       <h2 id="evFormTitle">新增行程</h2>
       <label class="flabel">行程名稱</label>
       <input class="txtin" id="evTitle" placeholder="例如：家庭聚餐、看醫生…" maxlength="60" />
@@ -474,7 +478,7 @@
 
     <!-- sheet: 每日狀態 -->
     <div class="sheet" id="sheet-note">
-      <div class="grab"></div>
+      <div class="grab"></div><button class="sheet-close" data-close aria-label="返回">✕</button>
       <h2>📍 標註我今天在哪裡</h2>
       <p class="hint" id="noteDateHint"></p>
       <label class="flabel">人在哪裡</label>
@@ -501,7 +505,7 @@
 
     <!-- sheet: 生理期 -->
     <div class="sheet" id="sheet-period">
-      <div class="grab"></div>
+      <div class="grab"></div><button class="sheet-close" data-close aria-label="返回">✕</button>
       <h2>🌸 紀錄生理期</h2>
       <div class="two">
         <div><label class="flabel">開始日</label><input class="txtin" id="pStart" type="date" /></div>
@@ -522,7 +526,7 @@
 
     <!-- sheet: 成員 -->
     <div class="sheet" id="sheet-member">
-      <div class="grab"></div>
+      <div class="grab"></div><button class="sheet-close" data-close aria-label="返回">✕</button>
       <h2 id="memFormTitle">新增家人</h2>
       <label class="flabel">名字</label>
       <input class="txtin" id="memName" placeholder="例如：媽媽、小明…" maxlength="20" />
@@ -539,7 +543,7 @@
 
     <!-- sheet: PIN -->
     <div class="sheet" id="sheet-pin">
-      <div class="grab"></div>
+      <div class="grab"></div><button class="sheet-close" data-close aria-label="返回">✕</button>
       <h2 id="pinTitle">輸入 PIN</h2>
       <p class="hint" id="pinHint">輸入 4–6 位數字密碼，解鎖私人內容</p>
       <div class="pin-dots" id="pinDots"></div>
@@ -552,7 +556,7 @@
 
     <!-- sheet: 確認 -->
     <div class="sheet" id="sheet-confirm">
-      <div class="grab"></div>
+      <div class="grab"></div><button class="sheet-close" data-close aria-label="返回">✕</button>
       <h2 id="cfTitle">確定嗎？</h2>
       <p class="hint" id="cfMsg"></p>
       <div class="sheet-actions">
@@ -573,7 +577,8 @@
      GET  ?action=list_members
      GET  ?action=list&member_id=&pin=
      GET  ?action=verify_pin&member_id=&pin=
-     POST {action:"upsert_event"|"upsert_note"|"upsert_period", member_id, pin, record}
+     POST {action:"upsert_event"|"upsert_note"|"upsert_period", member_id, pin, record}（record 用後端欄位，見 toCloudRecord）
+     POST {action:"upsert_member"|"delete_member", member_id, record:{member_id,name,emoji,color}}
      POST {action:"set_pin", member_id, pin, new_pin}
 */
 var LS_KEY = "famCal.v1";
@@ -666,22 +671,40 @@ function cloudLoadData(){
     saveLocal();
   }).catch(function(){ S.cloudError = "連不上同步網址，先顯示這支手機上次的資料。"; });
 }
+function normDateStr(s){ s=String(s||""); return s.length>10? s.slice(0,10) : s; }
 function normEvent(e){
-  return { id:String(e.id||uid()), ownerId:String(e.ownerId||e.owner_id||e.member_id||""), title:e.title||"", date:e.date||todayStr(),
-    time:e.time||"", loc:e.loc||e.location||"", note:e.note||"",
-    vis:(e.vis||e.visibility)==="private"?"private":"shared",
-    shareAll: (e.shareAll!=null? e.shareAll : (e.share_all!=null? e.share_all : (e.shared_with==="all"||e.sharedWith==="all"))),
-    shareTo: Array.isArray(e.shareTo)? e.shareTo.map(String) : (Array.isArray(e.share_to)? e.share_to.map(String) : (Array.isArray(e.sharedWith)? e.sharedWith.map(String): [])),
-    remind: (e.remind==null? 15 : +e.remind) };
+  var shareWith = e.share_with!=null? e.share_with : (e.share_to!=null? e.share_to : (e.sharedWith!=null? e.sharedWith : e.shareTo));
+  var shareTo = Array.isArray(shareWith)? shareWith.map(String) : String(shareWith||"").split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+  var visRaw = e.vis||e.visibility||"";
+  return { id:String(e.event_id||e.id||uid()), ownerId:String(e.ownerId||e.owner_id||e.member_id||""), title:e.title||"", date:normDateStr(e.date)||todayStr(),
+    time:e.time||e.start_time||"", loc:e.loc||e.location||"", note:e.note||"",
+    vis:visRaw==="private"?"private":"shared",
+    shareAll: (e.shareAll!=null? e.shareAll : (visRaw==="shared_all" || e.share_all===true || e.share_all==="1" || e.shared_with==="all" || e.sharedWith==="all")),
+    shareTo: shareTo,
+    remind: (e.remind==null? (e.remind_minutes==null? 15 : +e.remind_minutes) : +e.remind) };
 }
 function normNote(n){
-  return { id:String(n.id||uid()), memberId:String(n.memberId||n.member_id||""), date:n.date||todayStr(), where:n.where||"", doing:n.doing||"" };
+  return { id:String(n.note_id||n.id||uid()), memberId:String(n.memberId||n.member_id||n.owner_id||""), date:normDateStr(n.date)||todayStr(), where:n.where||n.place||"", doing:n.doing||n.activity||"" };
 }
 function normPeriod(p){
-  return { id:String(p.id||uid()), memberId:String(p.memberId||p.member_id||""), start:p.start||p.start_date||"", end:p.end||p.end_date||"" };
+  return { id:String(p.record_id||p.id||uid()), memberId:String(p.memberId||p.member_id||p.owner_id||""), start:normDateStr(p.start||p.start_date||""), end:normDateStr(p.end||p.end_date||"") };
+}
+function toCloudRecord(action, rec){
+  rec = rec || {};
+  if(action==="upsert_event"){
+    return { event_id:rec.event_id||rec.id||"", owner_id:rec.owner_id||rec.ownerId||S.me||"", title:rec.title||"", date:rec.date||"", start_time:rec.start_time||rec.time||"", end_time:rec.end_time||"", location:rec.location!=null? rec.location : (rec.loc||""), note:rec.note||"", visibility: rec.visibility||(rec.vis==="private"? "private" : (rec.shareAll? "shared_all" : "shared_pick")), share_with: rec.share_with!=null? rec.share_with : (Array.isArray(rec.shareTo)? rec.shareTo.join(",") : (rec.shareTo||"")), remind_minutes: rec.remind_minutes!=null? rec.remind_minutes : (rec.remind!=null? rec.remind : 15), deleted: !!rec.deleted };
+  }
+  if(action==="upsert_note"){
+    return { note_id:rec.note_id||rec.id||"", owner_id:rec.owner_id||rec.ownerId||rec.memberId||S.me||"", date:rec.date||"", place:rec.place!=null? rec.place : (rec.where||""), activity:rec.activity!=null? rec.activity : (rec.doing||""), visibility:rec.visibility||"shared_all", share_with:rec.share_with||"", deleted: !!rec.deleted };
+  }
+  if(action==="upsert_period"){
+    return { record_id:rec.record_id||rec.id||"", owner_id:rec.owner_id||rec.ownerId||rec.memberId||S.me||"", start_date:rec.start_date||rec.start||"", end_date:rec.end_date!=null? rec.end_date : (rec.end||""), note:rec.note||"", deleted: !!rec.deleted };
+  }
+  return rec;
 }
 function cloudUpsert(action, record){
-  return apiPost({ action:action, member_id:S.me, pin:S.pin, record:record }).then(function(){
+  return apiPost({ action:action, member_id:S.me, pin:S.pin, record:toCloudRecord(action, record) }).then(function(res){
+    if(res && res.ok===false) throw new Error(res.error||"sync_failed");
     return cloudLoadData();
   });
 }
@@ -769,7 +792,7 @@ function pinSubmit(v){
   if(pinCtx.mode==="unlock"){
     if(cloud()){
       apiGet({ action:"verify_pin", member_id:pinCtx.memberId, pin:v }).then(function(res){
-        var ok = res && (res.ok===true || res.valid===true || res.success===true);
+        var ok = res && (res.unlocked===true || res.valid===true);
         if(!ok){ pinFail("PIN 不對，再試一次"); return; }
         S.pin=v; S.unlocked=true; closeSheets(); toast("已解鎖 🔓");
         cloudLoadData().then(renderAll);
@@ -786,7 +809,8 @@ function pinSubmit(v){
     if(v!==pinCtx.first){ pinCtx.stage=1; pinCtx.first=""; pinFail("兩次不一樣，重新設定"); $("pinHint").textContent="輸入 4–6 位數字密碼"; return; }
     var mid = pinCtx.memberId;
     if(cloud()){
-      apiPost({ action:"set_pin", member_id:mid, pin:S.pin, new_pin:v }).then(function(){
+      apiPost({ action:"set_pin", member_id:mid, pin:S.pin, new_pin:v }).then(function(res){
+        if(res && res.ok===false){ pinFail(res.error==="no_member"? "雲端還沒有這位成員，先在家人頁存一次" : "PIN 設定被拒絕，先解鎖再試"); return; }
         S.cloudHasPin[mid]=true;
         if(mid===S.me){ S.pin=v; S.unlocked=true; }
         closeSheets(); toast("PIN 已設定 🔐"); renderAll();
@@ -1209,7 +1233,8 @@ function openMemberForm(id){
       '<div class="sheet-actions"><button class="btn danger block" id="memDelBtn">刪除這位家人</button></div>';
     $("memPinBtn").addEventListener("click", function(){ closeSheets(); openPin({ mode:"set", memberId:m.id, title:"設定 "+m.name+" 的 PIN" }); });
     $("memDelBtn").addEventListener("click", function(){
-      askConfirm("刪除 "+m.name+"？", "這位家人的行程、標註和紀錄會一起從這支手機移除（雲端模式請以後端為準）。", function(){
+      askConfirm("刪除 "+m.name+"？", "這位家人的行程、標註和紀錄會一起從這支手機移除，雲端成員名單也會刪掉這位家人。", function(){
+        if(cloud()) apiPost({ action:"delete_member", member_id:m.id, record:{ member_id:m.id } }).catch(function(){});
         DB.members=DB.members.filter(function(x){ return x.id!==m.id; });
         DB.events=DB.events.filter(function(x){ return x.ownerId!==m.id; });
         DB.notes=DB.notes.filter(function(x){ return x.memberId!==m.id; });
@@ -1230,14 +1255,20 @@ $("addMemberBtn2").addEventListener("click", function(){ openMemberForm(null); }
 $("memSave").addEventListener("click", function(){
   var name=$("memName").value.trim();
   if(!name){ toast("先填名字"); return; }
-  if(memForm.id){ var m=member(memForm.id); if(m){ m.name=name; m.emoji=memForm.emoji; m.color=memForm.color; } }
+  var saved=null;
+  if(memForm.id){ var m=member(memForm.id); if(m){ m.name=name; m.emoji=memForm.emoji; m.color=memForm.color; saved=m; } }
   else {
     var nm={ id:uid(), name:name, emoji:memForm.emoji, color:memForm.color };
-    DB.members.push(nm);
+    DB.members.push(nm); saved=nm;
     if(!S.me){ S.me=nm.id; S.unlocked=true; }
   }
   saveLocal(); closeSheets(); renderAll(); toast("已儲存 ✓");
-  if(cloud()) toast("成員名單以雲端為準，已在本機同步顯示");
+  if(cloud() && saved){
+    apiPost({ action:"upsert_member", member_id:saved.id, record:{ member_id:saved.id, name:saved.name, emoji:saved.emoji, color:saved.color } })
+      .then(function(res){ if(res && res.ok===false) throw new Error(res.error||"sync_failed"); return cloudLoadMembers(); })
+      .then(function(){ renderAll(); toast("已同步到雲端 ☁️"); })
+      .catch(function(){ toast("成員同步失敗，檢查同步網址"); });
+  }
 });
 
 /* ================= 設定：同步 / 備份 ================= */
